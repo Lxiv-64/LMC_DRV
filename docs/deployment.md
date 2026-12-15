@@ -174,7 +174,8 @@ powershell -NoProfile -File shim\scripts\build.ps1 -AllowEepromWrites           
 | EzCad2 | 2.14.10 (2018-01-03) | export table must match `LMCMIO.dll` 1.0.0.1 (73 by-name exports) |
 | `LMCMIO.dll` (original) | 1.0.0.1, x86, MFC42u, 36 KB | another build → run `gendef.ps1`, diff, rebuild |
 | Device driver | WinUSB (`winusb.inf` / `ezcad2.inf`, service `WINUSB`), interface GUID `{76650bf0-545c-4b30-b652-f62991fc89e9}` | this is LightBurn's driver; no vendor KMDF driver is used |
-| Board | LMC V2, `VID_9588` `PID_9899` (working), `PID_9980` (loader) | verified board serial `20120401`; other LMC revisions untested |
+| Board | LMC V2, `VID_9588` `PID_9899` (working), `PID_9980` (loader) | two boards were used: a UV laser controller (bench debugging, laser source off) and the main working fiber laser (real marking). Serial `20120401` was observed after the loader upload; which of the two boards it belongs to is not recorded. Other LMC revisions untested |
+| Laser source | fiber (real marking, 35 kHz, 50–1500 mm/s) and UV controller (initialisation only, no emission) | MOPA not tested; actual UV lasing/pulse parameters not exercised. The shim is transport-only and does not interpret the source type |
 | LightBurn | uses the same WinUSB interface | unmodified; do not run simultaneously with EzCad2 |
 | Architecture | shim is **x86** (EzCad2 is 32-bit) | the driver is x64 WinUSB - the normal WOW64 + WinUSB combination |
 

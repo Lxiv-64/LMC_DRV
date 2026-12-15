@@ -9,7 +9,9 @@ board. No kernel driver is written or modified: the board keeps the stock signed
 ## Status
 
 * EzCad2 2.14.10 starts with the normal (non-demo) UI on the WinUSB driver; **real marking works**
-  (verified on LMC V2: typical 35 kHz, 50–1500 mm/s, different power/speed combinations).
+  (verified on an LMC V2 fiber machine: typical 35 kHz, 50–1500 mm/s, different power/speed
+  combinations). A second board — a UV laser controller — was used for bench debugging with the
+  laser source switched off (transport, `miotest`, EzCad2 startup; no emission). MOPA is untested.
 * Transport, NXP key exchange, correction-table upload, `EleExecute` configuration reads and axis
   waiting loops (`MoveAxisTo`/`AxisGoOrigin`) are ported from the vendor code.
 * **Loader firmware upload (`PID_9980` → `PID_9899`) is implemented** in the shim: a power-cycled
@@ -27,10 +29,12 @@ board. No kernel driver is written or modified: the board keeps the stock signed
   machine/laser interlocks working — the shim does not change any safety circuitry, and you are
   responsible for safe operation. GPL-3.0 provides no warranty (see `LICENSE`).
 * **Unsigned binary.** The DLL is not code-signed; SmartScreen/antivirus may warn or block it.
-* **Narrow, one-setup verification.** Confirmed only on Windows 10 x64 (19045), EzCad2 2.14.10
-  (`LMCMIO.dll` 1.0.0.1), one LMC V2 board (`PID_9899`/`9980`), WinUSB driver from LightBurn.
-  NOT verified on hardware: axes/rotary motion, multiple boards, hotplug, other EzCad2 versions,
-  Windows 11. Full matrix: `docs/risks-and-limitations.md`.
+* **Narrow verification.** Confirmed on Windows 10 x64 (19045), EzCad2 2.14.10
+  (`LMCMIO.dll` 1.0.0.1), WinUSB driver from LightBurn and two LMC V2 boards (`PID_9899`/`9980`):
+  a fiber machine (real marking) and a UV laser controller used for bench debugging with the
+  source off (no emission). NOT verified on hardware: UV/MOPA lasing itself, axes/rotary motion,
+  two boards at once, hotplug, other EzCad2 versions, Windows 11. Full matrix:
+  `docs/risks-and-limitations.md`.
 * **One program at a time.** LightBurn and EzCad2 share one USB interface and its pipes; running
   both together gives access errors (`err=5`) or mismatched replies.
 * **Firmware upload after a power cycle.** The default build writes vendor firmware into the

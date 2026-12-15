@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.4 — documentation: two test boards (fiber + UV controller)
+
+* Corrected the verification scope in `README.md` / `README.ru.md`, `docs/deployment*.md`,
+  `docs/testing.md`, `docs/risks-and-limitations.md`: development used **two** LMC V2 boards — a
+  UV laser controller (bench debugging, laser source off, no emission) and the main working fiber
+  laser (real marking, 35 kHz, 50–1500 mm/s). Earlier text said "one board".
+* `docs/risks-and-limitations.md`: new section **Laser source type (fiber / UV / MOPA)** — the
+  shim is transport-only, lists the source-related commands it forwards verbatim, what is
+  verified (fiber marking; UV-board initialisation) and what is not (UV emission/pulse modes,
+  MOPA, other board revisions); notes on disabled EEPROM writes and the loader firmware blob.
+* Stale statements fixed: marked `WriteCmdBuf`/`TransferDataZ` as exercised by real marking, and
+  replaced the outdated "port firmware upload" TODO.
+* Binaries unchanged (same DLL assets and SHA256 as v0.3.3); documentation and release notes only.
+
 ## 0.3.3 — GPL-3.0 license, explicit risks section, public release
 
 * License changed from MIT to **GPL-3.0-or-later** (`LICENSE` = canonical GPLv3 text, scope note

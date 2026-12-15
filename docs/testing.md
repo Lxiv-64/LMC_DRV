@@ -7,6 +7,19 @@
 * No other process using the board (close LightBurn/EzCad2).
 * Built artefacts from `shim\scripts\build.ps1` (`shim\build\*.exe`, `shim\dist\LMCMIO.dll`).
 
+## Test boards
+
+Two LMC V2 boards were used during development (one at a time; both enumerate as
+`VID_9588&PID_9899` with the same WinUSB interface GUID):
+
+| Board | Role | Used for |
+|---|---|---|
+| UV laser controller | bench debugging, **laser source off** | transport bring-up, `miotest` / `miotest_dll`, EzCad2 startup sequence |
+| Main fiber laser | working machine | real marking: 35 kHz, 50–1500 mm/s, power/speed sweep |
+
+The logs do not record which serial belongs to which board (serial `20120401` was observed after
+the loader firmware upload). No emission was fired on the UV board; no MOPA board was available.
+
 ## 1. `miotest.exe` — transport smoke test
 
 Links the shim sources directly and prints live results. Safe: run/read commands only (no EEPROM

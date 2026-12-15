@@ -1,6 +1,19 @@
 # Verification matrix, risks and limitations
 
-## What was verified on real hardware (LMC V2 board, `VID_9588&PID_9899`, WinUSB driver)
+## What was verified on real hardware (two LMC V2 boards, `VID_9588&PID_9899`, WinUSB driver)
+
+Boards used during development (both enumerate as `VID_9588&PID_9899`, same WinUSB interface
+GUID, same initialisation sequence):
+
+* **UV laser controller** — used for bench debugging with the laser source switched off (no
+  emission). Transport, `miotest`/`miotest_dll` and the EzCad2 startup sequence were worked out
+  on it.
+* **Main working fiber laser** — the machine used for real marking (35 kHz, 50–1500 mm/s,
+  different power/speed combinations).
+
+The logs do not itemise which check ran on which of the two boards; serial `20120401` was
+observed after the loader firmware upload. Actual UV lasing (short pulses, high PRF, burst
+modes) was not exercised.
 
 * EzCad2 2.14.10 startup: `Open` → `GetLmcInfo` → `GetSerialNo` → `GetVersion` → `IPG_GetStMO_AP`
   → `NxpGetDevelopNum` → NXP `EleExecute` reads (`jczMod1`, `jczMod2`, many blocks) →
@@ -23,7 +36,7 @@ not exercised on hardware (no axis attached); **guarded** = implemented but bloc
 | Export(s) | Status |
 |---|---|
 | `GetClassGUID`, `Open`, `OpenNewDev`, `Close(int)`, `Close()`, `GetDevHandle`, `GetLmcInfo` | OK |
-| `GetState`, `Cmd`, `NewCmd`, `Reset`, `WriteCmdBuf`, `TransferDataZ` | OK (WriteCmdBuf/TransferDataZ code-path identical to vendor driver; exercised indirectly by EzCad2 init; real F2 marking not yet tested) |
+| `GetState`, `Cmd`, `NewCmd`, `Reset`, `WriteCmdBuf`, `TransferDataZ` | OK (WriteCmdBuf/TransferDataZ code-path identical to vendor driver; exercised by EzCad2 init and by real marking on the fiber machine, 35 kHz / 50–1500 mm/s) |
 | `GetVersion`, `GetSerialNo`, `GetListStatus`, `GetPositionXY`, `LaserSignalOff/On`, `ResetList`, `RestartList`, `SetEndOfList`, `StopExecute`, `StopList`, `ReadPort`, `IPG_GetStMO_AP`, `SetControlMode`, `SetDelayMode`, `SetMaxPolyDelay`, `SetFirstPulseKiller`, `SetLaserMode`, `SetTiming`, `SetPwmHalfPeriod`, `SetPwmPulseWidth`, `WritePort`, `WriteAnalogPort1/2/X`, `SetAxisMotionParam`, `SetAxisOriginParam`, `GetAxisPos`, `SetFpkParam`, `SetFpkParam2`, `IPG_OpenMO`, `ENABLEZ`, `SetSPISimmerCurrent`, `SetStandby`, `DisableLaser`, `EnableLaser`, `ExecuteList`, `SetFlyRes`, `SETZDATA` | OK/impl (several exercised during EzCad2 init) |
 | `WriteCorTable` | OK (ran 4225 blocks in EzCad2 init) |
 | `WriteNxp`, `ReadNxp`, `NxpGetDevelopNum`, `EleExecute` | OK (read/query paths) |
@@ -33,6 +46,38 @@ not exercised on hardware (no axis attached); **guarded** = implemented but bloc
 | `GetFlyWaitCount`, `GetMarkCount` | OK/impl (output `long&` unpacking implemented per decompilation) |
 | `WriteEpprom`, `ModifyEpprom`, `EarseEpprom`, `EppromSetMark`, `SetLmcPartNo` | guarded (return 0, no USB traffic unless built with `-AllowEepromWrites`) |
 | `EppromSetTimeStamp` | returns 0 (vendor driver has no IOCTL handler for it) |
+
+## Laser source type (fiber / UV / MOPA)
+
+The shim is a transport adapter: it does not read, decode or gate any laser-source parameter.
+Everything the software does for a particular source travels as ordinary command blocks:
+`IPG_GetStMO_AP` (0x34), `IPG_OpenMO` (0x33), `SetFpkParam` (0x62), `SetFpkParam2` (0x2e),
+`SetFirstPulseKiller` (0x1a), `SetSPISimmerCurrent` (0x3c), `ENABLEZ` (0x39/0x3a),
+`SetPwmPulseWidth` (6), `SetPwmHalfPeriod` (0x1e), `WriteAnalogPort1/2/X` (0x22–0x24),
+`SetLaserMode` (0x1b), `SetTiming` (0x1c), `SetStandby` (0x1d), `SetControlMode` (0x16),
+`SetDelayMode`/`SetMaxPolyDelay` (0x17/0x18), `SetFlyRes`, `SETZDATA` (0x3b). They are all
+implemented as transparent wrappers (the only processing is the two quirks copied from the
+vendor `LMCMIO.dll`: `SetLaserMode(3|4)→1` and the `SetTiming` clamp).
+
+Verified:
+* fiber source: real marking works (35 kHz, 50–1500 mm/s, several power/speed combinations);
+* UV controller board: same enumeration (`VID_9588&PID_9899`), same WinUSB GUID, same startup
+  sequence (NXP key check, `EleExecute`, `WriteCorTable`, `GetState` polling) — bench debugging
+  was done on it with the source off.
+
+Not verified:
+* actual UV emission: short pulses, high PRF, burst/high-speed modes were never fired;
+* MOPA sources — no MOPA board was available; the transport is source-agnostic, but this has not
+  been demonstrated on hardware;
+* other board revisions (different LMC revision, different endpoint set or loader PID) — see
+  risks 2, 10 below.
+
+Notes for MOPA/UV users:
+* the EEPROM/NXP write APIs are disabled by default; if the application needs to store
+  calibration/part data in EEPROM, it will see the write fail (`[blocked]` in the log);
+* the loader firmware blob comes from the vendor x86 `Lmcv2u.sys`; it looks like USB-controller
+  (8051) code, i.e. interface-level, not source-level, but on another board revision it has not
+  been verified. Use `-WithoutFirmware` if in doubt.
 
 ## Changes made for safety / robustness after the first working prototype
 
@@ -54,8 +99,10 @@ not exercised on hardware (no axis attached); **guarded** = implemented but bloc
 
 ## Known risks / limitations
 
-1. **Real marking (F2)**: verified on LMC V2 (35 kHz, 50–1500 mm/s, different power/speed combos);
-   unusual parameter combinations were not exhaustively tested.
+1. **Real marking (F2)**: verified on the working fiber LMC V2 machine (35 kHz, 50–1500 mm/s,
+   different power/speed combos); unusual parameter combinations were not exhaustively tested.
+   On the UV controller board nothing was emitted — the source was off during bench debugging, so
+   UV lasing itself is unverified.
 2. **Firmware loader (PID 9980)**: implemented in the shim (`fw_upload`, chunk table in
    `firmware_blob.h`, 298 chunks, control transfers `0x40/0xA0`). Verified live on a board in
    loader state: `uploaded 298 chunks, 3609 bytes`, device re-enumerated as `PID 9899` (serial
@@ -77,8 +124,8 @@ not exercised on hardware (no axis attached); **guarded** = implemented but bloc
 8. **Unsigned DLL**: Windows SmartScreen/antivirus may flag a freshly built `LMCMIO.dll`.
 9. **Demo/simulation mode** (`MIO_Open(nonzero)`) returns minimal canned values — enough to keep
    the UI alive, not a full replica of the vendor simulator.
-10. **Multi-board**: slot logic mirrors the original (up to 8), but multi-board hardware was not
-    available for testing.
+10. **Multi-board**: slot logic mirrors the original (up to 8). Two boards (UV controller and
+    fiber machine) were used one at a time; opening two boards simultaneously was not tested.
 11. **`WriteNxp` stays enabled** because the read/query protocol (`NxpGetDevelopNum`,
     `EleExecute`) uses it; only its read-oriented commands were validated on the board.
 12. **`GetFlyWaitCount`/`GetMarkCount`**: decoding of `*out` was reconstructed from decompilation
@@ -86,8 +133,9 @@ not exercised on hardware (no axis attached); **guarded** = implemented but bloc
 
 ## Notes for future work
 
-* Port firmware upload (chunk table at driver `0x14440` + `WinUsb_ControlTransfer`) if
-  blank-board support under WinUSB is required.
+* Record which serial / instance id belongs to which of the two test boards (fiber vs UV), and
+  validate the loader firmware upload on the other board revision.
+* Test real UV emission (short pulses / high PRF / burst) and, if hardware appears, a MOPA source.
 * Validate axis commands with real rotary/axis hardware and record `GetState` busy-bit timing.
 * Validate real marking list upload/execution (`WriteCmdBuf` + `ExecuteList`).
 * Optional: replace `Sleep()` polling with event-based waits if cancellable blocking reads are

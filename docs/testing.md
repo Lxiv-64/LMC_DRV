@@ -1,0 +1,92 @@
+# Testing
+
+## Prerequisites
+
+* Board bound to the WinUSB driver (LightBurn `ezcad2.inf`), service `WINUSB`
+  (`Get-PnpDevice -PresentOnly | ? InstanceId -match '9588'`).
+* No other process using the board (close LightBurn/EzCad2).
+* Built artefacts from `shim\scripts\build.ps1` (`shim\build\*.exe`, `shim\dist\LMCMIO.dll`).
+
+## 1. `miotest.exe` — transport smoke test
+
+Links the shim sources directly and prints live results. Safe: run/read commands only (no EEPROM
+or NXP writes, no motion). Expected output on a working LMC V2 board:
+
+```
+ifguid=76650bf0-545c-4b30-b652-f62991fc89e9
+open=1 count=1 lasterr=...
+GetState               rc=0 code=0x0000 v1=0x0220 v2=0x0000
+Reset                  rc=0 code=0x0000 v1=0x2301 v2=0x0001
+GetVersion             rc=0 code=0x0000 v1=0x2301 v2=0x0001
+GetSerialNo            rc=0 code=0x0000 v1=0x0007 v2=0x000e
+Verify                 rc=0 code=0x0000 v1=0x0000 v2=0x0000
+Cmd(0x25 ReadPort)     rc=0 code=0x0000 v1=0x0032 v2=0x0000
+ReadEpprom rc=1 ... (0x40 bytes, last byte 0x00)
+GetMark rc=1 ...
+GetLmcPartNo rc=1 ...
+ReadNxp rc=1 ... (0x40 bytes)
+NxpGetDevelopNum rc=1: 00 00 00 00 04 93 38 ac  (expect 00 00 00 00 04 93 38 ac)
+EleExecute('jczMod2') rc=1 len=18 data: ...
+GetState2              rc=0 code=0x0000 v1=0x0220 v2=0x0000
+SetLaserMode(0..4) ...
+```
+
+`v1` values are board/version specific; the NXP develop number signature and `EleExecute rc=1`
+are the key indicators that the board "key" verification path works.
+
+## 2. `miotest_dll.exe` — ABI / export test
+
+Loads `LMCMIO.dll` with `LoadLibrary`, resolves MSVC-decorated names
+(`?MIO_GetState@@YA?AUtagResult@@E@Z` etc.) and checks that every `tagResult`-returning function
+returns the hidden pointer in EAX (`EAX == &st` in output). Run it from the directory that
+contains `LMCMIO.dll` (or copy the DLL next to the exe). This catches the most dangerous ABI class
+of bugs.
+
+## 3. EzCad2 sandbox run
+
+Never test against the only copy of the vendor directory. Keep a sandbox copy with the shim:
+
+1. copy the whole EzCad2 folder to a scratch directory;
+2. back up `LMCMIO.dll` (e.g. `LMCMIO.orig.dll`) and put `shim\dist\LMCMIO.dll` in its place;
+3. set `LMC_SHIM_LOG=<sandbox>\shim.log` (optional) and start `EzCad2.exe`;
+4. expected: normal UI, title `2.14.10 - No title`, no "Can not find dog" dialog; in the log:
+   `MIO_Open flag=0` → `open_slot(0) OK` → `MIO_GetLmcInfo map=1,...` → `MIO_GetSerialNo` →
+   `GetVersion (cmd 0007)` → `MIO_IPG_GetStMO_AP` → `NxpGetDevelopNum` (write+nxp devnum
+   `00 00 00 00 04 93 38 ac`) → many `MIO_EleExecute jczMod1/jczMod2` → `WriteCorTable` (`cmd 0010`
+   ×4225) → `EnableLaser/SetControlMode/SetLaserMode` → periodic `MIO_GetState`;
+
+5. if the run is killed instead of exiting normally, the device may keep one reply in EP 0x81;
+   the shim drains pipes on the next open (watch for `drained N stale packets on open` in log).
+
+## 4. Logging
+
+All USB activity is logged only when `LMC_SHIM_LOG` is set (path to file). Log lines:
+`MIO_*` calls, `cmd b=.. blk=..`, `cmd resp=..`, `nxp/nxpw` replies, `ele` results, drain events.
+Keep logging off for normal use (minor overhead).
+
+## 5. Manual checks on the real machine
+
+* EzCad2: open a simple document, mark a tiny job at low power (or pen mode) — validates
+  `WriteCmdBuf`/`ExecuteList`; check that axis/rotary functions work if hardware is present.
+* LightBurn: unchanged WinUSB path; verify it still connects after using EzCad2 (close EzCad2
+  first).
+* Driver binding check: `shim\scripts\switch_drv.ps1 -which vendor` restores the vendor driver
+  (for loader/firmware work), `-which winusb` switches back for LightBurn + shim.
+
+## 6. Loader firmware upload test (power cycle)
+
+The board uploads firmware into RAM on every power-up (enumerates first as `PID_9980`). To verify
+the shim's own upload path (`fw_upload`):
+
+1. bind the board to WinUSB (as above), close LightBurn/EzCad2, set `LMC_SHIM_LOG`;
+2. power-cycle the board (or replug USB) and confirm enumeration as `9980`:
+   `Get-PnpDevice -PresentOnly | ? InstanceId -match '9588'` → name "JCZ USB Loader"/PID_9980;
+3. start EzCad2 with the shim. Expected log:
+   `open_slot(0): loader PID 9980 detected, uploading firmware` →
+   `fw: uploaded 298 chunks, 3609 bytes` →
+   `open_slot(0): firmware loaded, device now PID 9899 (idx=0)` →
+   normal init (`NxpGetDevelopNum 00 00 00 00 04 93 38 ac`, …);
+4. the device stays `PID_9899` until the next power cycle; LightBurn is not involved.
+Firmware chunks come from `shim/src/firmware_blob.h` (regenerate with
+`shim/scripts/extract_fw.ps1` from the vendor `Lmcv2u.sys`).
+

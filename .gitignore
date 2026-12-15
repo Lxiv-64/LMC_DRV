@@ -1,0 +1,64 @@
+# ============================================================
+# LMC_DRV repository ignore rules
+# Only shim sources, docs and small text files are tracked.
+# Everything vendor-proprietary, generated or local-only is ignored.
+# ============================================================
+
+# --- private working area / evidence (Ghidra dumps, sandbox, logs) ---
+/_analysis/
+
+# --- private Russian docs (not for publication) ---
+/README.ru.md
+/docs/*.ru.md
+
+# --- vendor software, drivers, INFs and EzCad2 copies (proprietary) ---
+/Ezcad2.14.10(20180103)/
+/Ezcad2.14.10(20180103)_+new_dll/
+/EzCad2Driver/
+/JCZDriverAllInOne/
+/X64AMD_LmcV2u/
+*.inf
+*.sys
+*.cat
+*.msi
+*.cab
+
+# --- firmware blob extracted from the vendor driver (generated, proprietary) ---
+/shim/src/firmware_blob.h
+
+# --- build outputs (DLL, test exes, objects, logs) ---
+/shim/build/
+/shim/dist/
+/build/
+/dist/
+/obj/
+*.exe
+*.dll
+*.pdb
+*.o
+*.obj
+*.a
+*.lib
+*.exp
+*.log
+
+# --- archives / dumps ---
+*.zip
+*.7z
+*.rar
+*.bin
+
+# --- editors, OS, local tooling ---
+.vscode/
+.idea/
+.clinerules
+.venv/
+__pycache__/
+*.pyc
+*.tmp
+*.bak
+*.swp
+*~
+Thumbs.db
+Desktop.ini
+.DS_Store

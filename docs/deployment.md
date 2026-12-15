@@ -15,8 +15,8 @@ Everything below is based on live tests on an LMC V2 board (`USB\VID_9588&PID_98
 
 | Kind of file | Tracked in git | Notes |
 |---|---|---|
-| `shim/src/*.c`, `shim.h`, `LMCMIO.def` | yes | MIT, the actual shim |
-| `shim/tools/*.c` (tests/probes) | yes | MIT |
+| `shim/src/*.c`, `shim.h`, `LMCMIO.def` | yes | GPL-3.0-or-later, the actual shim |
+| `shim/tools/*.c` (tests/probes) | yes | GPL-3.0-or-later |
 | `shim/scripts/*.ps1` | yes | build, `extract_fw`, `gendef`, `switch_drv` |
 | `docs/*.md`, `README.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `LICENSE` | yes | |
 | `shim/src/firmware_blob.h` | **no** | generated from the vendor `Lmcv2u.sys`; contains vendor firmware chunks |
@@ -45,7 +45,7 @@ git status --short --untracked-files=all      # only sources/docs must be listed
 1. **Check the file list.** Expected roughly:
 
    ```
-   .gitignore  CHANGELOG.md  CONTRIBUTING.md  LICENSE  README.md
+   .gitignore  CHANGELOG.md  CONTRIBUTING.md  LICENSE  NOTICE  README.md
    docs/{architecture,deployment,ioctl-map,protocol,reverse-engineering,risks-and-limitations,testing}.md
    shim/scripts/{build,extract_fw,gendef,switch_drv}.ps1
    shim/src/{LMCMIO.def,api_cmd.c,api_misc.c,api_wrap.c,shim.h,shim_cmds.c,shim_usb.c}
@@ -95,7 +95,7 @@ release asset, never inside the git tree.**
 
 Why not in git: unsigned binary in a source repo, non-reproducible MinGW builds (section 4), and
 the with-firmware variant embeds vendor firmware chunks extracted from `Lmcv2u.sys`, which should
-not be redistributed inside an MIT source repository.
+not be redistributed inside a GPL-3.0 source repository (see `NOTICE`).
 
 Two build variants can be attached (both verified to compile, 73 exports):
 
@@ -269,8 +269,8 @@ normal (non-demo) EzCad2 window. Then run a small marking job.
 
 ## 8. Legal and redistribution notes
 
-* Shim sources and docs are MIT (`LICENSE`); vendor drivers, EzCad2 and the extracted firmware
-  blob are proprietary and **not** covered.
+* Shim sources and docs are GPL-3.0-or-later (`LICENSE`, scope note in `NOTICE`); vendor drivers,
+  EzCad2 and the extracted firmware blob are proprietary and **not** covered.
 * Publishing the source tree must not include `firmware_blob.h`, vendor `.sys`/`.inf`/`.cat`,
   or EzCad2 files. A release-asset DLL built with the firmware blob contains vendor firmware
   chunks: attach it with an explicit note, or ship only the `-WithoutFirmware` variant.

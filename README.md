@@ -19,6 +19,33 @@ board. No kernel driver is written or modified: the board keeps the stock signed
 * EEPROM/NXP **writing** APIs stay blocked at compile time for safety (`LMC_ALLOW_EEPROM_WRITES=0`,
   opt-in with `-AllowEepromWrites`); this is separate from firmware upload.
 
+## Risks and caveats (read before use)
+
+* **No warranty, use at your own risk.** This is an independent reverse-engineering project. The
+  shim replaces a vendor DLL and drives a laser controller; a bug can cause wrong motion or wrong
+  laser output. Check the marking area, start with low power on a safe test pattern, and keep the
+  machine/laser interlocks working — the shim does not change any safety circuitry, and you are
+  responsible for safe operation. GPL-3.0 provides no warranty (see `LICENSE`).
+* **Unsigned binary.** The DLL is not code-signed; SmartScreen/antivirus may warn or block it.
+* **Narrow, one-setup verification.** Confirmed only on Windows 10 x64 (19045), EzCad2 2.14.10
+  (`LMCMIO.dll` 1.0.0.1), one LMC V2 board (`PID_9899`/`9980`), WinUSB driver from LightBurn.
+  NOT verified on hardware: axes/rotary motion, multiple boards, hotplug, other EzCad2 versions,
+  Windows 11. Full matrix: `docs/risks-and-limitations.md`.
+* **One program at a time.** LightBurn and EzCad2 share one USB interface and its pipes; running
+  both together gives access errors (`err=5`) or mismatched replies.
+* **Firmware upload after a power cycle.** The default build writes vendor firmware into the
+  board (control transfers, `PID_9980` → `PID_9899`). Do not cut power while the log says
+  `uploading firmware`: an interrupted upload leaves the board in loader state. It is recoverable
+  (power-cycle and retry, or start LightBurn once, or use the vendor driver).
+* **EEPROM/NXP write APIs are disabled** (`LMC_ALLOW_EEPROM_WRITES=0`) because a wrong write may
+  corrupt calibration data; do not enable them without an EEPROM backup. Firmware upload does not
+  touch EEPROM.
+* **Vendor firmware data is not free.** The default `LMCMIO.dll` embeds firmware chunks extracted
+  from the vendor `Lmcv2u.sys`; that data is not covered by GPL-3.0 and its redistribution may be
+  restricted where you live. The `-WithoutFirmware` build avoids it.
+* This project is not affiliated with or endorsed by BJJCZ or LightBurn; their software and
+  trademarks remain theirs.
+
 ## Why there is a problem at all
 
 * Both software packages target the same USB IDs: LightBurn's INF (`EzCad2Driver\ezcad2.inf`)
@@ -237,8 +264,9 @@ Expected outputs and live verification notes: `docs/testing.md`.
 
 ## License
 
-Shim sources and documentation: MIT (`LICENSE`). Vendor binaries in this working directory are
-proprietary and not covered; do not redistribute them. `shim/src/firmware_blob.h` contains
-firmware chunks extracted from the vendor `Lmcv2u.sys` — treat it like the vendor binary
-(regenerate locally with `shim/scripts/extract_fw.ps1` if publishing).
+GPL-3.0-or-later — see `LICENSE` and the scope note in `NOTICE`. Vendor binaries in this working
+directory (`X64AMD_LmcV2u`, `JCZDriverAllInOne`, `EzCad2Driver`, EzCad2 files) are proprietary and
+not covered; do not redistribute them. `shim/src/firmware_blob.h` contains firmware chunks
+extracted from the vendor `Lmcv2u.sys` — treat it like the vendor binary (regenerate locally with
+`shim/scripts/extract_fw.ps1`, or build with `-WithoutFirmware`).
 

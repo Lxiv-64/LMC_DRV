@@ -1,0 +1,30 @@
+LMC_DRV — WinUSB transport shim for BJJCZ LMC V2 laser controllers
+Copyright (C) 2026 LMC_DRV contributors
+
+The source code and documentation in this repository are free software: you can
+redistribute them and/or modify them under the terms of the GNU General Public
+License as published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version. The full license text is in the
+file LICENSE (GPL-3.0).
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+Scope and third-party components
+--------------------------------
+
+1. The GPL-3.0 license above applies to this project's own sources and
+   documentation only.
+
+2. Vendor software is NOT part of this repository and is NOT covered by the
+   GPL: BJJCZ drivers (Lmcv2u.sys, inf/cat packages), LightBurn's ezcad2.inf,
+   EzCad2 binaries and DLLs remain the property of their respective owners and
+   are not redistributed here.
+
+3. The file shim/src/firmware_blob.h is generated locally from the vendor
+   driver (see shim/scripts/extract_fw.ps1) and is deliberately not tracked in
+   git. It contains firmware data extracted from the vendor Lmcv2u.sys and is
+   therefore not covered by the GPL either. Release binaries built with that
+   blob (the default LMCMIO.dll) contain the same vendor data; the
+   -WithoutFirmware build variant does not.

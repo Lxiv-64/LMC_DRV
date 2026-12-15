@@ -1,5 +1,11 @@
 # Contributing
 
+## License of contributions
+
+The project is released under GPL-3.0-or-later (`LICENSE`; scope note in `NOTICE`). By submitting
+a pull request you agree that your contribution is licensed under the same terms. Do not paste
+vendor binaries, vendor firmware data or decompiled vendor code into tracked files.
+
 ## Ground rules
 
 1. **Do not modify the vendor binaries** in `X64AMD_LmcV2u/`, `EzCad2Driver/`,
@@ -66,7 +72,7 @@ Review the diff carefully: new/removed names need matching C stubs in `api_*.c`.
   reference it from docs, but do not make the shim build depend on it.
 * Exclude vendor binaries before publishing the repository (they are proprietary).
 * `.gitignore` enforces this: tracked content is only `README.md`, `README.ru.md` (ignored —
-  private), `LICENSE`, `CONTRIBUTING.md`, `CHANGELOG.md`, `docs/*.md`, `shim/src/*.c|*.h|*.def`,
+  private), `LICENSE`, `NOTICE`, `CONTRIBUTING.md`, `CHANGELOG.md`, `docs/*.md`, `shim/src/*.c|*.h|*.def`,
   `shim/tools/*.c`, `shim/scripts/*.ps1` and `.gitignore`. Ignored: `_analysis/`, vendor dirs and
   any `*.exe/*.dll/*.sys/*.cat/*.inf/*.pdb/*.bin/*.zip/*.log`, `shim/build/`, `shim/dist/`, and
   `shim/src/firmware_blob.h` (generated from vendor firmware).

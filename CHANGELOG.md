@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.3 — GPL-3.0 license, explicit risks section, public release
+
+* License changed from MIT to **GPL-3.0-or-later** (`LICENSE` = canonical GPLv3 text, scope note
+  in `NOTICE`: vendor binaries and the generated `firmware_blob.h` are not covered).
+* `README.md` / `README.ru.md`: new **Risks and caveats** section (no warranty, unsigned binary,
+  narrow one-setup verification, one-program-at-a-time rule, firmware upload interruption,
+  EEPROM writes disabled, vendor firmware redistribution caveat, no affiliation).
+* `docs/deployment.md`, `docs/deployment.ru.md`, `CONTRIBUTING.md` updated for the new license;
+  `extract_fw.ps1` header comment updated.
+* Release notes updated with the same risk list. Binary contents unchanged from v0.3.2
+  (same sources for the DLL, assets re-attached under v0.3.3).
+
 ## 0.3.2 — publishing guide, no-firmware build variant
 
 * `docs/deployment.md` (Russian mirror `docs/deployment.ru.md`, not tracked): GitHub publication

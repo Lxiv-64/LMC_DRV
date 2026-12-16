@@ -29,7 +29,7 @@ int __cdecl shim_cmd_raw(uint8_t board, const uint16_t blk[6], tagResult *r)
     shim_lock();
     memcpy(g_last_blk, blk, 12);
     shim_log("cmd b=%u blk=%04x %04x %04x %04x %04x %04x\n", board, blk[0], blk[1], blk[2], blk[3], blk[4], blk[5]);
-    if (shim_xfer_write(board, PIPE_CMD_OUT, g_last_blk, 12) < 0) { if (r) r->code = 1; rc = -1; goto out; }
+    if (shim_xfer_write(board, PIPE_CMD_OUT, g_last_blk, 12) < 0) { if (r) r->code = 1; shim_log("cmd write FAIL err=%d\n", shim_dbg_last_error()); rc = -1; goto out; }
     if (blk[0] == 0x10 || blk[0] == 0x3b) { if (r) r->code = 0; goto out; }
     ZeroMemory(resp, sizeof(resp));
     if (shim_xfer_read(board, PIPE_RESULT_IN, resp, 8, &got) < 0) { if (r) r->code = 1; shim_log("cmd read FAIL err=%d\n", shim_dbg_last_error()); rc = -2; goto out; }
@@ -53,9 +53,9 @@ int __cdecl shim_getstate_raw(uint8_t board, tagResult *r)
     ZeroMemory(blk, sizeof(blk));
     blk[0] = 7;
     memcpy(g_last_blk, blk, 12);
-    if (shim_xfer_write(board, PIPE_CMD_OUT, blk, 12) < 0) { if (r) r->code = 1; rc = -1; goto out; }
+    if (shim_xfer_write(board, PIPE_CMD_OUT, blk, 12) < 0) { if (r) r->code = 1; shim_log("state write FAIL err=%d\n", shim_dbg_last_error()); rc = -1; goto out; }
     ZeroMemory(resp, sizeof(resp));
-    if (shim_xfer_read(board, PIPE_RESULT_IN, resp, 8, &got) < 0) { if (r) r->code = 1; rc = -2; goto out; }
+    if (shim_xfer_read(board, PIPE_RESULT_IN, resp, 8, &got) < 0) { if (r) r->code = 1; shim_log("state read FAIL err=%d\n", shim_dbg_last_error()); rc = -2; goto out; }
     if (r) { r->code = 0; r->v1 = (uint16_t)(resp[6] | (resp[7] << 8)); r->v2 = 0; }
 out:
     shim_unlock();

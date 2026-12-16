@@ -9,16 +9,22 @@
 
 ## Test boards
 
-Two LMC V2 boards were used during development (one at a time; both enumerate as
-`VID_9588&PID_9899` with the same WinUSB interface GUID):
+Three boards were used during development (one at a time; all enumerate as `VID_9588&PID_9899`
+with the same WinUSB interface GUID):
 
 | Board | Role | Used for |
 |---|---|---|
-| UV laser controller | bench debugging, **laser source off** | transport bring-up, `miotest` / `miotest_dll`, EzCad2 startup sequence |
-| Main fiber laser | working machine | real marking: 35 kHz, 50–1500 mm/s, power/speed sweep |
+| LMC V2 — UV laser controller (`0x2301`) | bench debugging, **laser source off** | transport bring-up, `miotest` / `miotest_dll`, EzCad2 2.14.10 startup sequence |
+| LMC V2 — main fiber laser (`0x2301`) | working machine | real marking: 35 kHz, 50–1500 mm/s, power/speed sweep |
+| LMC4 (`0x2302`, serial `20120331001`) | `GetVersion` 0x2302, EzCad2 **2.14.11** | startup/init with the shim; verify 74-export DLL loads; functional check with LightBurn on the same WinUSB driver |
 
-The logs do not record which serial belongs to which board (serial `20120401` was observed after
-the loader firmware upload). No emission was fired on the UV board; no MOPA board was available.
+The logs do not record which serial belongs to which LMC V2 board (serial `20120401` was observed
+after the loader firmware upload). No emission was fired on the UV board; no MOPA board was
+available.
+
+**Board ↔ EzCad2 pairing:** LMC V2 works with EzCad2 2.14.10 only; LMC4 works with EzCad2 2.14.11
+only. Do not run 2.14.11 with an LMC V2 board — its newer NXP probing stalls the V2 command channel
+(`WinUsb_WritePipe err=121`, every write times out for 1 s) until the board is power-cycled.
 
 ## 1. `miotest.exe` — transport smoke test
 
@@ -70,6 +76,23 @@ Never test against the only copy of the vendor directory. Keep a sandbox copy wi
 
 5. if the run is killed instead of exiting normally, the device may keep one reply in EP 0x81;
    the shim drains pipes on the next open (watch for `drained N stale packets on open` in log).
+
+## 3b. LMC4 + EzCad2 2.14.11
+
+Same sandbox procedure with the 2.14.11 folder (`EzCad2.exe` 2 859 008, `Lmc1.dll` 655 360,
+`LMCMIO.dll` 40 960) and the same 74-export `LMCMIO.dll`. Expected:
+
+* process starts, main window `EzCad2.14.11 - No title`, no system "entry point not found" dialog,
+  no "Can not find dog" dialog;
+* log: `MIO_Open OK` → `GetLmcInfo` → `GetSerialNo` → `GetVersion (cmd 0007)` → `v1=0x2302` →
+  `MIO_IPG_GetStMO_AP` → `MIO_NxpGetDevelopNum` (board reply header `0x0008`, shim returns 0;
+  5 attempts) → `MIO_Close()` → `MIO_Open` again → `MIO_Verify`, `MIO_Reset`, `MIO_WriteCorTable`,
+  laser settings → periodic `MIO_GetState` / `MIO_ReadPort`; no non-zero result codes;
+* `MIO_SetSysParam` (74th export) is not called during this startup.
+
+If an "entry point not found" dialog is suspected, note that this system dialog is owned by
+`csrss`, so `Process.MainWindowTitle` of the EzCad process is empty — enumerate top-level windows
+of all processes by title to find it (it names the missing `MIO_*` export).
 
 ## 4. Logging
 

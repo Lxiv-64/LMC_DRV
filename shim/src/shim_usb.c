@@ -271,6 +271,13 @@ static int board_init_pipes(board_t *b, HANDLE dev)
     b->dev = dev;
     b->winusb = wu;
     b->used = 1;
+    /* clear halted/stalled pipe state possibly left by a previous session */
+    if (pResetPipe) {
+        pResetPipe(wu, PIPE_CMD_OUT);
+        pResetPipe(wu, PIPE_EP01_OUT);
+        pResetPipe(wu, PIPE_RESULT_IN);
+        pResetPipe(wu, PIPE_EP81_IN);
+    }
     if (pSetPipePolicy) {
         pSetPipePolicy(wu, PIPE_RESULT_IN, 3, sizeof(to), &to);
         pSetPipePolicy(wu, PIPE_EP81_IN, 3, sizeof(to), &to);

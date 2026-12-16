@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.4.0 — LMC4 support: 74th export `MIO_SetSysParam`, pipe reset, board↔EzCad pairing
+
+* **LMC4 boards** (`GetVersion` `0x2302`) are now supported: EzCad2 2.14.11 ("Offline", 2021-02-24)
+  ships a 40 960-byte, 74-export `LMCMIO.dll` whose `Lmc1.dll` **imports `MIO_SetSysParam` by
+  name** — without that export Windows shows a hidden (csrss-owned) "entry point not found" dialog
+  and EzCad2 never creates its window. The shim now implements `MIO_SetSysParam` 1:1 from the newer
+  vendor `LMCMIO.dll` (randomized `GetTickCount()%0xff` NXP self-check: branches `0x680`/`0x3c90`
+  with expected reply codes `4/6/0a/3/9`, branch `jczMod1` (`0x3090`) + `0x3a90` blocks; result
+  byte placed at `out[tick & 0x3f]`) and exports `?MIO_SetSysParam@@YAHEPAEI0I@Z` — DLL now has
+  **74 exports** (130 909 B with firmware, 111 465 B `-WithoutFirmware`).
+* Verified on hardware: LMC4 (`20120331001`) + EzCad2 2.14.11 + shim + WinUSB (LightBurn's driver)
+  starts with the normal UI, no "dog" dialog, clean init log (`GetVersion` 0x2302, NXP devnum reply
+  header `0x0008` → shim returns 0 → 2.14.11 closes/reopens and continues: Verify, Reset,
+  WriteCorTable, laser settings, GetState/ReadPort polling, no non-zero codes); LightBurn keeps
+  working on the same driver. `MIO_SetSysParam` is not called during this startup.
+* **Board ↔ EzCad2 pairing** documented and enforced by guidance: LMC V2 ↔ EzCad2 2.14.10
+  (73-export era), LMC4 ↔ EzCad2 2.14.11 (74-export era). One shim DLL (74 exports) loads under
+  both `Lmc1.dll` builds. Running EzCad2 2.14.11 against an LMC V2 board stalls the board's command
+  channel (`WinUsb_WritePipe err=121`, ERROR_SEM_TIMEOUT, 1 s per write) until a power cycle — the
+  same happens with the newer vendor `LMCMIO.dll`, i.e. a vendor pairing limit, not a shim
+  regression; EzCad2 2.14.10 cannot run LMC4 at all ("Can not find dog" even with vendor driver +
+  original 36 864 B `LMCMIO.dll`).
+* Robustness: pipes are reset with `WinUsb_ResetPipe` on open (before the stale-packet drain);
+  write failures in `shim_cmd_raw`/`shim_getstate_raw` are logged with the Win32 error
+  (`cmd write FAIL err=…`).
+* Docs updated: README (EN/RU), `docs/architecture.md`, `docs/protocol.md` (new `MIO_SetSysParam`
+  section), `docs/deployment*.md`, `docs/testing.md` (LMC4 + 2.14.11 procedure), 
+  `docs/risks-and-limitations.md` (74-export matrix, pairing risk, timing implications).
+
 ## 0.3.4 — documentation: two test boards (fiber + UV controller)
 
 * Corrected the verification scope in `README.md` / `README.ru.md`, `docs/deployment*.md`,

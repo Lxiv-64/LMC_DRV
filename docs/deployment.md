@@ -97,12 +97,12 @@ Why not in git: unsigned binary in a source repo, non-reproducible MinGW builds 
 the with-firmware variant embeds vendor firmware chunks extracted from `Lmcv2u.sys`, which should
 not be redistributed inside a GPL-3.0 source repository (see `NOTICE`).
 
-Two build variants can be attached (both verified to compile, 73 exports):
+Two build variants can be attached (both verified to compile, 74 exports):
 
 | Asset | Built with | Size (this toolchain) | Behaviour |
 |---|---|---|---|
-| `LMCMIO.dll` | `build.ps1` (default) | 126 477 B | full cycle: transport + NXP key + **loader firmware upload** (`PID_9980` → `PID_9899`) |
-| `LMCMIO-nofw.dll` | `build.ps1 -WithoutFirmware` | 107 033 B | transport only; a cold-powered board needs one LightBurn start (or the vendor driver) after a power cycle |
+| `LMCMIO.dll` | `build.ps1` (default) | 130 909 B | full cycle: transport + NXP key + **loader firmware upload** (`PID_9980` → `PID_9899`), 74 exports (works under EzCad2 2.14.10 and 2.14.11) |
+| `LMCMIO-nofw.dll` | `build.ps1 -WithoutFirmware` | 111 465 B | transport only; a cold-powered board needs one LightBurn start (or the vendor driver) after a power cycle |
 
 Attach `SHA256SUMS.txt` next to the asset. Hashes are **per build**, not stable across rebuilds —
 they identify the uploaded file, not the sources. Do not promise "rebuild and compare hashes".
@@ -159,7 +159,7 @@ powershell -NoProfile -File shim\scripts\build.ps1 -AllowEepromWrites           
   (`-DLMC_WITH_FIRMWARE=0`). The artefact lands in `shim\build\`, `shim\dist\` is not touched.
 * `-AllowEepromWrites` is a separate, **not hardware-tested** switch; keep it out of default builds.
 * MinGW-w64 builds are **not bit-reproducible** (PE timestamps); the same sources give a
-  different SHA256 on every build. Functional check is the export table (73 symbols) plus
+  different SHA256 on every build. Functional check is the export table (74 symbols) plus
   `miotest` / `miotest_dll`.
 * Toolchain: MinGW-w64 **i686** (32-bit) gcc (`winget install MSYS2.MSYS2`,
   `C:\msys64\usr\bin\pacman -S mingw-w64-i686-gcc`). No MSVC, no WDK, no kernel driver.
@@ -171,17 +171,19 @@ powershell -NoProfile -File shim\scripts\build.ps1 -AllowEepromWrites           
 | Item | Supported / verified | Notes |
 |---|---|---|
 | OS | Windows 10 x64 (tested, 10.0.19045) | Windows 11 expected but not tested; 32-bit Windows not tested |
-| EzCad2 | 2.14.10 (2018-01-03) | export table must match `LMCMIO.dll` 1.0.0.1 (73 by-name exports) |
-| `LMCMIO.dll` (original) | 1.0.0.1, x86, MFC42u, 36 KB | another build → run `gendef.ps1`, diff, rebuild |
+| EzCad2 | **LMC V2 → 2.14.10** (2018-01-03); **LMC4 → 2.14.11 Offline** (2021-02-24, `EzCad2.exe` 2 859 008, `Lmc1.dll` 655 360) | export table must match the matching `LMCMIO.dll` (73 exports for 2.14.10 / 74 for 2.14.11); the shim exports 74 and loads under both. **Never run 2.14.11 with an LMC V2 board** — the board's command channel stalls (`WinUsb_WritePipe err=121`) until a power cycle |
+| `LMCMIO.dll` (original) | 2.14.10: 1.0.0.1, x86, MFC42u, 36 864 B, 73 exports; 2.14.11: 40 960 B, 74 exports (+`MIO_SetSysParam`) | another build → run `gendef.ps1`, diff, rebuild |
 | Device driver | WinUSB (`winusb.inf` / `ezcad2.inf`, service `WINUSB`), interface GUID `{76650bf0-545c-4b30-b652-f62991fc89e9}` | this is LightBurn's driver; no vendor KMDF driver is used |
-| Board | LMC V2, `VID_9588` `PID_9899` (working), `PID_9980` (loader) | two boards were used: a UV laser controller (bench debugging, laser source off) and the main working fiber laser (real marking). Serial `20120401` was observed after the loader upload; which of the two boards it belongs to is not recorded. Other LMC revisions untested |
+| Board | LMC V2 (`GetVersion` `0x2301`) and LMC4 (`GetVersion` `0x2302`), `VID_9588` `PID_9899` (working), `PID_9980` (loader) | three boards were used: two LMC V2 (UV controller for bench debugging with the source off — serial `20120401`; and the working fiber laser with real marking) and one LMC4 (`20120331001`, EzCad2 2.14.11 — normal UI + init verified). Other LMC revisions untested |
 | Laser source | fiber (real marking, 35 kHz, 50–1500 mm/s) and UV controller (initialisation only, no emission) | MOPA not tested; actual UV lasing/pulse parameters not exercised. The shim is transport-only and does not interpret the source type |
 | LightBurn | uses the same WinUSB interface | unmodified; do not run simultaneously with EzCad2 |
 | Architecture | shim is **x86** (EzCad2 is 32-bit) | the driver is x64 WinUSB - the normal WOW64 + WinUSB combination |
 
-Not supported / not tested: multiple boards connected at once, hubs with power switching,
-EzCad2 in demo mode, vendor `Lmcv2u.sys` + shim at the same time (pointless — the vendor driver
-already registers the vendor interface GUID).
+Not supported / not tested: EzCad2 2.14.10 on LMC4 (fails with "Can not find dog" even with the
+vendor driver + original `LMCMIO.dll`), EzCad2 2.14.11 on LMC V2 (stalls the board — see above),
+multiple boards connected at once, hubs with power switching, EzCad2 in demo mode, vendor
+`Lmcv2u.sys` + shim at the same time (pointless — the vendor driver already registers the vendor
+interface GUID).
 
 ---
 

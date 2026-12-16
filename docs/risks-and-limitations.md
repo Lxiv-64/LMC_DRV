@@ -1,19 +1,27 @@
 # Verification matrix, risks and limitations
 
-## What was verified on real hardware (two LMC V2 boards, `VID_9588&PID_9899`, WinUSB driver)
+## What was verified on real hardware (LMC V2 and LMC4 boards, `VID_9588&PID_9899`, WinUSB driver)
 
-Boards used during development (both enumerate as `VID_9588&PID_9899`, same WinUSB interface
-GUID, same initialisation sequence):
+Boards used during development (all enumerate as `VID_9588&PID_9899`, same WinUSB interface
+GUID):
 
-* **UV laser controller** — used for bench debugging with the laser source switched off (no
-  emission). Transport, `miotest`/`miotest_dll` and the EzCad2 startup sequence were worked out
-  on it.
-* **Main working fiber laser** — the machine used for real marking (35 kHz, 50–1500 mm/s,
-  different power/speed combinations).
+* **LMC V2 boards** (`GetVersion` `0x2301`, EzCad2 2.14.10):
+  * **UV laser controller** — used for bench debugging with the laser source switched off (no
+    emission). Transport, `miotest`/`miotest_dll` and the EzCad2 startup sequence were worked out
+    on it.
+  * **Main working fiber laser** — the machine used for real marking (35 kHz, 50–1500 mm/s,
+    different power/speed combinations).
+* **LMC4 board** (`GetVersion` `0x2302`, serial `20120331001`, EzCad2 2.14.11 Offline 2021-02-24):
+  startup sequence verified — normal UI, no "dog" dialog, no non-zero result codes; the board
+  answers `GetVersion` `0x2302`, NXP devnum header `0x0008` (shim's `NxpGetDevelopNum` returns 0),
+  then 2.14.11 closes/re-opens and continues (`MIO_Verify`, `Reset`, `WriteCorTable`, ...).
+  EzCad2 2.14.10 on this board fails ("Can not find dog") even with the vendor driver and the
+  original 36 864-byte `LMCMIO.dll` — the older software does not know LMC4.
 
-The logs do not itemise which check ran on which of the two boards; serial `20120401` was
+The logs do not itemise which check ran on which of the two LMC V2 boards; serial `20120401` was
 observed after the loader firmware upload. Actual UV lasing (short pulses, high PRF, burst
-modes) was not exercised.
+modes) was not exercised. Functional marking on LMC4 was confirmed by the maintainer
+(EzCad2 2.14.11 + shim + WinUSB, LightBurn on the same driver).
 
 * EzCad2 2.14.10 startup: `Open` → `GetLmcInfo` → `GetSerialNo` → `GetVersion` → `IPG_GetStMO_AP`
   → `NxpGetDevelopNum` → NXP `EleExecute` reads (`jczMod1`, `jczMod2`, many blocks) →
@@ -26,7 +34,7 @@ modes) was not exercised.
 * `miotest_dll.exe`: all called through `LoadLibrary` + MSVC-decorated names; verifies that
   `tagResult`-returning functions return the hidden pointer in EAX.
 
-## Export status (73 exports)
+## Export status (74 exports)
 
 Legend: **OK** = implemented and exercised on hardware; **OK/impl** = implemented from
 decompilation, thin wrapper, not individually exercised; **axis** = implemented full port,
@@ -46,6 +54,7 @@ not exercised on hardware (no axis attached); **guarded** = implemented but bloc
 | `GetFlyWaitCount`, `GetMarkCount` | OK/impl (output `long&` unpacking implemented per decompilation) |
 | `WriteEpprom`, `ModifyEpprom`, `EarseEpprom`, `EppromSetMark`, `SetLmcPartNo` | guarded (return 0, no USB traffic unless built with `-AllowEepromWrites`) |
 | `EppromSetTimeStamp` | returns 0 (vendor driver has no IOCTL handler for it) |
+| `SetSysParam` (74th export, added in the 2.14.11-era `LMCMIO.dll` 40 960 B) | OK/impl — ported 1:1 from the newer vendor LMCMIO (randomized `GetTickCount()%0xff` NXP self-check, branches `0x680`/`0x3c90` and `jczMod1` + `0x3a90` blocks, result byte at index `tick&0x3f`). Required for `Lmc1.dll` 2.14.11 to load the DLL; not called during normal 2.14.11 start-up (observed in the log). Not exercised on a board that actually invokes it |
 
 ## Laser source type (fiber / UV / MOPA)
 
@@ -112,15 +121,28 @@ Notes for MOPA/UV users:
 3. **Exclusive use**: LightBurn and EzCad2 must not open the board simultaneously (one USB
    interface, shared pipes). Sequential use works.
 4. **Timing**: reads are synchronous with 1000 ms WinUSB timeout (vendor driver had async WDF
-   timeouts 50/100/150 ms). On a dead/hung board a call may block up to ~1 s; ordinary commands
-   have no cancel, axis polling has message-pump cancel.
+   timeouts 50/100/150 ms). On a dead/hung board a single read may block up to ~1 s, and
+   `WriteNxp` retries up to 10 reads — if the board stops answering that call can stall the UI for
+   ~10 s. Ordinary commands have no cancel, axis polling has message-pump cancel. Observed in
+   practice: an LMC V2 board fed with EzCad2 2.14.11 returned `WinUsb_WritePipe err=121`
+   (ERROR_SEM_TIMEOUT, 1 s per write) until power-cycled — this matches the "severe UI lags".
 5. **Authorization gate removed**: vendor driver refused `TRANS_COMMAND` until `EnableHardware`
    verified the key; the shim does not enforce it (the board does not require it).
 6. **Hotplug**: `Lmc1` registers device notifications on the WinUSB GUID we return; re-plugging
    the board while EzCad2 is running was not tested.
-7. **Version coupling**: exports/behavior were recovered for `LMCMIO.dll 1.0.0.1` shipped with
-   EzCad2 2.14.10 (2018-01-03). Another EzCad2/LMCMIO version may have different exports or
-   semantics — regenerate `LMCMIO.def` and re-verify.
+7. **Version coupling / board pairing**: two vendor generations are known —
+   * EzCad2 **2.14.10** (2018-01-03), `LMCMIO.dll` 36 864 B, 73 exports, `Lmc1.dll` imports 59 →
+     **LMC V2** (`GetVersion` `0x2301`);
+   * EzCad2 **2.14.11 "Offline"** (2021-02-24, `EzCad2.exe` 2 859 008, `Lmc1.dll` 655 360),
+     `LMCMIO.dll` 40 960 B, 74 exports (+`MIO_SetSysParam`), `Lmc1.dll` imports 57 → **LMC4**
+     (`GetVersion` `0x2302`).
+   The shim exports 74 names, so one DLL loads under both `Lmc1.dll` builds. **Do not run EzCad2
+   2.14.11 with an LMC V2 board**: its new NXP probing (`MIO_SetSysParam` protocol area) makes the
+   V2 firmware stop accepting commands on EP `0x02` (`WinUsb_WritePipe err=121`) until the board is
+   power-cycled; the same happens with the newer vendor `LMCMIO.dll`, so it is a vendor pairing
+   limit. And EzCad2 2.14.10 cannot run an LMC4 board at all ("Can not find dog" even with vendor
+   driver + original LMCMIO 36 864 B). Any other EzCad2/LMCMIO version may have different exports
+   or semantics — regenerate `LMCMIO.def` and re-verify.
 8. **Unsigned DLL**: Windows SmartScreen/antivirus may flag a freshly built `LMCMIO.dll`.
 9. **Demo/simulation mode** (`MIO_Open(nonzero)`) returns minimal canned values — enough to keep
    the UI alive, not a full replica of the vendor simulator.
@@ -133,9 +155,11 @@ Notes for MOPA/UV users:
 
 ## Notes for future work
 
-* Record which serial / instance id belongs to which of the two test boards (fiber vs UV), and
-  validate the loader firmware upload on the other board revision.
+* Record which serial / instance id belongs to which of the two LMC V2 test boards (fiber vs UV);
+  loader firmware upload was seen on `20120401`.
 * Test real UV emission (short pulses / high PRF / burst) and, if hardware appears, a MOPA source.
+* Check whether `MIO_SetSysParam` is invoked by EzCad2 2.14.11 in any menu/dialog path (not seen
+  during startup); verify its NXP status codes on LMC4 hardware if it is.
 * Validate axis commands with real rotary/axis hardware and record `GetState` busy-bit timing.
 * Validate real marking list upload/execution (`WriteCmdBuf` + `ExecuteList`).
 * Optional: replace `Sleep()` polling with event-based waits if cancellable blocking reads are

@@ -429,3 +429,142 @@ int __cdecl shim_MIO_EleExecute(unsigned char b, char *s, void *p1, unsigned lon
     }
     return 1;
 }
+
+/* ---- MIO_SetSysParam (export added in LMCMIO.dll 40960 / EzCad2 2.14.11).
+   Randomized device self-check over the NXP channel; ported 1:1 from the newer
+   LMCMIO.dll (MIO_SetSysParam, FUN_10002f60, FUN_10002e40, FUN_10001110). ---- */
+static unsigned int sysparam_tick(void)
+{
+    return (unsigned int)(GetTickCount() % 0xffu);
+}
+
+/* FUN_10002f60: 0x3a90 block transfer with validation; on success rsp holds the
+   payload shifted down by 2 bytes (rsp+2 moved to rsp) and *outn = min(word0-2, 0x40). */
+static int nxp_block_xfer(unsigned char b, const unsigned char *p, unsigned int n,
+                          unsigned char *rsp, unsigned int *outn)
+{
+    unsigned char req[0x42];
+    unsigned int ln;
+    if (n > 0x33) return 0;
+    ZeroMemory(req, sizeof(req));
+    req[0] = 0x08; req[1] = 0x00;
+    req[2] = 0x00;
+    req[3] = (unsigned char)((n + 8u) & 0xff); req[4] = (unsigned char)(((n + 8u) >> 8) & 0xff);
+    req[5] = 0x90; req[6] = 0x3a;
+    req[11] = (unsigned char)(n & 0xff); req[12] = (unsigned char)((n >> 8) & 0xff);
+    if (n && p) memcpy(req + 13, p, n);
+    req[0x40] = (unsigned char)((n + 0x0du) & 0xff); req[0x41] = (unsigned char)(((n + 0x0du) >> 8) & 0xff);
+    if (!shim_MIO_WriteNxp(b, req, sizeof(req))) return 0;
+    Sleep(100);
+    ZeroMemory(rsp, 0x40);
+    if (!nxp_read_valid(b, rsp)) return 0;
+    ln = (unsigned int)(rsp[0] | (rsp[1] << 8));
+    if (ln < 2) ln = 0; else ln -= 2;
+    if (ln > 0x40) ln = 0x40;
+    if (outn) *outn = ln;
+    if (ln) memmove(rsp, rsp + 2, ln);
+    return 1;
+}
+
+int __cdecl shim_MIO_SetSysParam(unsigned char b, unsigned char *p1, unsigned int n1,
+                                 unsigned char *out, unsigned int outlen)
+{
+    unsigned int t, idx;
+    int i, ok;
+    unsigned char cc = 0;
+    unsigned char req[0x42];
+    unsigned char rsp[0x40];
+    unsigned char buf[0x40];
+    shim_log("MIO_SetSysParam b=%u n1=%u out=%p outlen=%u\n", b, n1, (void *)out, outlen);
+    (void)p1;
+    t = sysparam_tick();
+    if (!out) return 0;
+    if (outlen < 0x40) { out[0] = 1; return 0; }
+    i = (int)(t % 0x13u);
+    out[0] = 0;
+    ZeroMemory(req, sizeof(req));
+    req[0] = 0x08; req[1] = 0x00;
+    req[2] = 0x00;
+    if (i < 0x0e) {
+        unsigned int word5;
+        int idxfield;
+        unsigned char b9;
+        req[3] = 0x08; req[4] = 0x00;
+        if (i < 0x0b) {
+            word5 = 0x680u;
+            idxfield = i;
+            if (i == 3 || i == 9) b9 = 2;
+            else if (i == 4 || i == 5 || i == 6) { b9 = 4; if (i == 6) idxfield = 4; }
+            else if (i == 1 || i == 7) b9 = 8;
+            else b9 = 1;
+        } else {
+            idxfield = i - 0x0b;
+            word5 = 0x3c90u;
+            b9 = 0x10;
+        }
+        req[5] = (unsigned char)(word5 & 0xff); req[6] = (unsigned char)((word5 >> 8) & 0xff);
+        req[7] = (unsigned char)(idxfield & 0xff); req[8] = (unsigned char)((idxfield >> 8) & 0xff);
+        req[11] = b9; req[12] = 0;
+        req[0x40] = 0x0d; req[0x41] = 0;
+        if (!shim_MIO_WriteNxp(b, req, sizeof(req))) { out[0] = 2; return 0; }
+        Sleep(50);
+        ZeroMemory(rsp, sizeof(rsp));
+        if (!shim_MIO_ReadNxp(b, rsp, 0x40)) { out[0] = 4; return 0; }
+        if (rsp[0] == 0x3e) cc = 1;
+        else if (i < 0x0b) {
+            if (i == 3 || i == 9) { if (rsp[0] != 0x04) cc = 1; }
+            else if (i == 4 || i == 5 || i == 6) { if (rsp[0] != 0x06) cc = 1; }
+            else if (i == 1 || i == 7) { if (rsp[0] != 0x0a) cc = 1; }
+            else { if (rsp[0] != 0x03) cc = 1; }
+        } else { if (rsp[0] != 0x09) cc = 1; }
+    } else {
+        unsigned int blen = 0, got = 0, k;
+        req[3] = 0x0f; req[4] = 0x00;
+        req[5] = 0x90; req[6] = 0x30;
+        req[11] = 0x07; req[12] = 0x00;
+        memcpy(req + 13, "jczMod1", 7);
+        req[0x40] = 0x14; req[0x41] = 0x00;
+        if (!shim_MIO_WriteNxp(b, req, sizeof(req))) { out[0] = 2; return 0; }
+        Sleep(50);
+        ZeroMemory(rsp, sizeof(rsp));
+        if (!shim_MIO_ReadNxp(b, rsp, 0x40)) { out[0] = 4; return 0; }
+        if (rsp[0] == 0x02) {
+            ok = 0;
+            ZeroMemory(buf, sizeof(buf));
+            buf[0] = 0;
+            if (i < 0x10) {
+                blen = (i == 0x0e) ? 8u : 0x10u;
+                buf[1] = (unsigned char)blen;
+                for (k = 0; k < blen; k++) buf[k + 2] = (unsigned char)sysparam_tick();
+                if (!nxp_block_xfer(0, buf, blen + 2, rsp, &got)) { out[0] = 5; return 0; }
+                if (got < 2) cc = 1;
+                else ok = (rsp[1] == (unsigned char)blen);
+            } else if (i < 0x12) {
+                blen = (i == 0x10) ? 0x24u : 0x0cu;
+                buf[1] = (unsigned char)blen;
+                for (k = 0; k < blen; k++) buf[k + 2] = (unsigned char)sysparam_tick();
+                if (!nxp_block_xfer(0, buf, blen + 2, rsp, &got)) { out[0] = 5; return 0; }
+                ok = (got == 2);
+            } else {
+                for (k = 0; k < 0x22u; k++) buf[k] = (unsigned char)sysparam_tick();
+                if (buf[0] < 2) buf[0] = 8;
+                if (!nxp_block_xfer(0, buf, 0x22u, rsp, &got)) { out[0] = 5; return 0; }
+                ok = (got == 2);
+            }
+            if (cc == 0) cc = ok ? 0 : 1;
+        } else {
+            cc = 1;
+        }
+    }
+    {
+        unsigned int t2 = sysparam_tick();
+        idx = t2 & 0x3fu;
+        if (idx < 2) idx = 0x1f;
+        out[1] = (unsigned char)idx;
+        out[idx] = cc;
+        for (unsigned int k = 2; k < idx; k++) out[k] = (unsigned char)(k + t2);
+        for (unsigned int k = idx + 1; k < outlen; k++) out[k] = (unsigned char)(k + t2);
+    }
+    shim_log("  setsys i=%d cc=%u idx=%u ret=1\n", i, cc, idx);
+    return 1;
+}

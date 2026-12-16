@@ -1,14 +1,28 @@
 # Architecture
 
-## Original stack (EzCad2 2.14.10)
+## Original stack
+
+Two EzCad2 generations exist and they are paired with different boards
+(`GetVersion` v1: `0x2301` = LMC V2, `0x2302` = LMC4):
+
+| EzCad2 build | `Lmc1.dll` imports from `LMCMIO.dll` | `LMCMIO.dll` | Board |
+|---|---|---|---|
+| 2.14.10 (2018-01-03) | 59 functions | 36 864 B, 73 exports, `MIO_NxpGetDevelopNum` reply header `0x0012` | LMC V2 |
+| 2.14.11 "Offline" (2021-02-24) | 57 functions, **includes `MIO_SetSysParam`** | 40 960 B, 74 exports, same protocol + `MIO_SetSysParam`; on LMC4 the DEVNUM reply header is `0x0008` and 2.14.11 continues without a "dog" dialog | LMC4 |
+
+`Lmc1.dll` imports the MIO functions **by name** from `LMCMIO.dll` at load time, so a missing
+export aborts process start-up with a system dialog owned by `csrss` ("entry point not found") that
+does not belong to the app window list. The shim exports all 74 names, which loads under both
+`Lmc1.dll` builds (extra exports are harmless).
 
 ```
 EzCad2.exe
  ├─ imports CLmcDev::* from Lmc1.dll (JCZ SDK)         [EzCad2 imports Lmc1.dll: ~ many CLmcDev/gf_* functions]
- │    └─ Lmc1.dll imports 59 MIO_* functions from LMCMIO.dll
+ │    └─ Lmc1.dll (2.14.10) imports 59 MIO_* functions from LMCMIO.dll
+ │       Lmc1.dll (2.14.11) imports 57 MIO_* functions (incl. MIO_SetSysParam)
  └─ imports CLmcDev::EleExecute from Lmc1.dll directly (used during init and config reads)
 
-LMCMIO.dll (vendor, x86, MFC42u, 1.0.0.1, 2005)
+LMCMIO.dll (vendor, x86, MFC42u, 1.0.0.1, 2005; 2.14.11 build: 2018-12, 40 960 B)
  ├─ imports: SetupDiGetClassDevsW, SetupDiEnumDeviceInterfaces,
  │           SetupDiGetDeviceInterfaceDetailW, SetupDiDestroyDeviceInfoList,
  │           CreateFileW, DeviceIoControl, CreateMutexW("Mio_MutexDevio"), ...
@@ -29,7 +43,8 @@ to `winusb.inf` and sets `DeviceInterfaceGUIDs = {76650bf0-545c-4b30-b652-f62991
 
 `LMCMIO.dll` is the only vendor module replaced. It is a drop-in DLL in the EzCad2 directory that
 
-* exports the same 73 MSVC-decorated `MIO_*` symbols (see `shim/src/LMCMIO.def`);
+* exports 74 MSVC-decorated `MIO_*` symbols (see `shim/src/LMCMIO.def`): the 73 of `LMCMIO.dll`
+  1.0.0.1 plus `?MIO_SetSysParam@@YAHEPAEI0I@Z` from the 2.14.11-era build;
 * returns `{76650bf0-545c-4b30-b652-f62991fc89e9}` from `MIO_GetClassGUID`, so `Lmc1.dll`'s own
   `SetupDi*` enumeration and `RegisterDeviceNotificationW` work against the WinUSB interface
   (no INF or registry edits needed);
@@ -66,7 +81,12 @@ untouched. The USB driver stack is the stock signed WinUSB driver.
 * Recursive `CRITICAL_SECTION` (`shim_lock`/`shim_unlock`) — mirrors original `Mio_MutexDevio`,
   serializes USB transaction pairs (some `MIO_*` call other `MIO_*`, recursion is intentional).
 * Stale-packet drain on open: short-timeout reads on EP 0x81/0x88 discard replies left over from a
-  previous process/session (device keeps an unread IN packet in its endpoint FIFO).
+  previous process/session (device keeps an unread IN packet in its endpoint FIFO); pipes are
+  additionally reset with `WinUsb_ResetPipe` on open.
+* `MIO_SetSysParam` (2.14.11 export): randomized (`GetTickCount() % 0xff`) NXP self-check; result
+  byte is written into the caller buffer at index `tick & 0x3f` (`<2 → 0x1f`). Not called during
+  normal 2.14.11 start-up (observed). Note: sending its new NXP probes to an LMC V2 board stalls the
+  V2 firmware command channel until power cycle — use 2.14.10 with LMC V2 boards.
 
 ## Multiple boards / hotplug
 

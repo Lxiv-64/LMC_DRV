@@ -60,6 +60,7 @@ EXPORTS
 ?MIO_SetPwmPulseWidth@@YA?AUtagResult@@EG@Z = shim_MIO_SetPwmPulseWidth
 ?MIO_SetSPISimmerCurrent@@YA?AUtagResult@@EGH@Z = shim_MIO_SetSPISimmerCurrent
 ?MIO_SetStandby@@YA?AUtagResult@@EGGH@Z = shim_MIO_SetStandby
+?MIO_SetSysParam@@YAHEPAEI0I@Z = shim_MIO_SetSysParam
 ?MIO_SetTiming@@YA?AUtagResult@@EG@Z = shim_MIO_SetTiming
 ?MIO_StopExecute@@YA?AUtagResult@@E@Z = shim_MIO_StopExecute
 ?MIO_StopList@@YA?AUtagResult@@E@Z = shim_MIO_StopList

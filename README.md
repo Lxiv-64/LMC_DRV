@@ -1,17 +1,29 @@
-# LMC_DRV — WinUSB transport shim for BJJCZ LMC v2 laser controllers
+# LMC_DRV — WinUSB transport shim for BJJCZ LMC laser controllers (LMC V2 / LMC4)
 
 A user-mode replacement of the vendor `LMCMIO.dll` (JCZ SDK USB transport, 32-bit) that talks to
-the LMC V2 board (`USB\VID_9588&PID_9899`, loader `PID_9980`) through **WinUSB**. Goal: **LightBurn**
-and **EzCad2** work with the same device driver, without reinstalling drivers or replugging the
-board. No kernel driver is written or modified: the board keeps the stock signed WinUSB driver
-(from LightBurn's `ezcad2.inf`), and EzCad2 loads this `LMCMIO.dll` instead of the vendor one.
+LMC boards (`USB\VID_9588&PID_9899`, loader `PID_9980`: LMC V2 and LMC4) through **WinUSB**. Goal:
+**LightBurn** and **EzCad2** work with the same device driver, without reinstalling drivers or
+replugging the board. No kernel driver is written or modified: the board keeps the stock signed
+WinUSB driver (from LightBurn's `ezcad2.inf`), and EzCad2 loads this `LMCMIO.dll` instead of the
+vendor one.
 
 ## Status
 
 * EzCad2 2.14.10 starts with the normal (non-demo) UI on the WinUSB driver; **real marking works**
   (verified on an LMC V2 fiber machine: typical 35 kHz, 50–1500 mm/s, different power/speed
-  combinations). A second board — a UV laser controller — was used for bench debugging with the
-  laser source switched off (transport, `miotest`, EzCad2 startup; no emission). MOPA is untested.
+  combinations). A second LMC V2 board — a UV laser controller — was used for bench debugging with
+  the laser source switched off (transport, `miotest`, EzCad2 startup; no emission). MOPA is
+  untested.
+* **LMC4 boards** (`GetVersion` `0x2302`) are supported through **EzCad2 2.14.11**, whose
+  `Lmc1.dll` imports the extra export `MIO_SetSysParam` (added in the 40 960-byte vendor
+  `LMCMIO.dll`). The shim implements it, so the same DLL (74 exports) loads under both
+  `2.14.10` and `2.14.11`. Verified on an LMC4 board: EzCad2 2.14.11 + shim + WinUSB starts with
+  the normal UI and LightBurn keeps working on the same driver.
+* **Board ↔ EzCad2 pairing matters** — use EzCad2 **2.14.10** with LMC V2 and EzCad2 **2.14.11**
+  with LMC4. Do **not** run EzCad2 2.14.11 against an LMC V2 board: its newer NXP probing
+  (`MIO_SetSysParam`) leaves the V2 firmware not accepting command writes (EP `0x02` timeouts,
+  `WinUsb_WritePipe err=121`) until the board is power-cycled — the same happens regardless of
+  which `LMCMIO.dll` is used, this is a vendor pairing limit, not a shim bug.
 * Transport, NXP key exchange, correction-table upload, `EleExecute` configuration reads and axis
   waiting loops (`MoveAxisTo`/`AxisGoOrigin`) are ported from the vendor code.
 * **Loader firmware upload (`PID_9980` → `PID_9899`) is implemented** in the shim: a power-cycled
@@ -29,12 +41,17 @@ board. No kernel driver is written or modified: the board keeps the stock signed
   machine/laser interlocks working — the shim does not change any safety circuitry, and you are
   responsible for safe operation. GPL-3.0 provides no warranty (see `LICENSE`).
 * **Unsigned binary.** The DLL is not code-signed; SmartScreen/antivirus may warn or block it.
-* **Narrow verification.** Confirmed on Windows 10 x64 (19045), EzCad2 2.14.10
-  (`LMCMIO.dll` 1.0.0.1), WinUSB driver from LightBurn and two LMC V2 boards (`PID_9899`/`9980`):
-  a fiber machine (real marking) and a UV laser controller used for bench debugging with the
-  source off (no emission). NOT verified on hardware: UV/MOPA lasing itself, axes/rotary motion,
-  two boards at once, hotplug, other EzCad2 versions, Windows 11. Full matrix:
-  `docs/risks-and-limitations.md`.
+* **Narrow verification.** Confirmed on Windows 10 x64 (19045) with the WinUSB driver from
+  LightBurn on three boards: two LMC V2 (`0x2301`, EzCad2 2.14.10 — a fiber machine with real
+  marking and a UV controller used for bench debugging with the source off) and one LMC4
+  (`0x2302`, EzCad2 2.14.11 — startup/init verified, functional check by the maintainer). NOT
+  verified on hardware: UV/MOPA lasing itself, axes/rotary motion, two boards at once, hotplug,
+  other EzCad2 versions, Windows 11. Full matrix: `docs/risks-and-limitations.md`.
+* **Version pairing (LMC V2 ↔ EzCad2 2.14.10, LMC4 ↔ EzCad2 2.14.11).** Using EzCad2 2.14.11
+  with an LMC V2 board hangs the board's command channel until a power cycle (EP `0x02` write
+  timeouts, `err=121`); this happens with the newer vendor `LMCMIO.dll` as well, so it is a vendor
+  pairing limit, not a shim regression. Keep both EzCad2 builds side by side if you have both
+  board generations.
 * **One program at a time.** LightBurn and EzCad2 share one USB interface and its pipes; running
   both together gives access errors (`err=5`) or mismatched replies.
 * **Firmware upload after a power cycle.** The default build writes vendor firmware into the
@@ -70,8 +87,9 @@ LightBurn.exe ──────────────────────
 ```
 
 1. All hardware access of EzCad2 is isolated in one module: `LMCMIO.dll` (vendor: x86, MFC42u,
-   v1.0.0.1, 36 KB, 73 exported `MIO_*` functions). `Lmc1.dll` (SDK) imports 59 of them;
-   `EzCad2.exe` never touches the driver directly.
+   v1.0.0.1; 36 KB / 73 exported `MIO_*` functions in EzCad2 2.14.10; 40 960 B / 74 exports —
+   adds `MIO_SetSysParam` — in EzCad2 2.14.11). `Lmc1.dll` (SDK) imports 59 (2.14.10) or 57
+   (2.14.11) of them; `EzCad2.exe` never touches the driver directly.
 2. `LMCMIO.dll` is only a thin adapter: it finds the device via SetupAPI + `CreateFileW`, then
    calls `DeviceIoControl` with 17 vendor IOCTL codes. The vendor driver in turn just translates
    those into USB interrupt transfers (12-byte command block → EP `0x02`, 8-byte reply ← EP `0x88`,
@@ -81,8 +99,11 @@ LightBurn.exe ──────────────────────
 
 ## How the shim works
 
-* **Drop-in DLL**: exports the same 73 MSVC-decorated `__cdecl` symbols (`shim/src/LMCMIO.def`),
-  same calling convention and same `struct tagResult` (6 bytes) ABI — see "ABI" below.
+* **Drop-in DLL**: exports 74 MSVC-decorated `__cdecl` symbols (`shim/src/LMCMIO.def`) — the 73
+  from `LMCMIO.dll` 1.0.0.1 plus `?MIO_SetSysParam@@YAHEPAEI0I@Z` added in the 2.14.11-era
+  `LMCMIO.dll` — same calling convention and same `struct tagResult` (6 bytes) ABI, see "ABI"
+  below. Extra exports are harmless for `Lmc1.dll` 2.14.10, missing ones are fatal for 2.14.11
+  (the loader shows a hidden "entry point not found" dialog owned by `csrss`).
 * **Device discovery**: `MIO_GetClassGUID` returns the WinUSB interface GUID
   `{76650bf0-545c-4b30-b652-f62991fc89e9}` (published by LightBurn's INF via `DeviceInterfaceGUIDs`)
   instead of the vendor GUID `{8BC4C1E1-1DC9-11D9-A23C-000B6A23DC28}`. As a result, `Lmc1.dll`'s
@@ -99,6 +120,12 @@ LightBurn.exe ──────────────────────
   * EEPROM read `{07 00 01 00}` / write `{07 00 00 00 <payload10>}`; NXP read `{09 00 00 00}`,
     NXP write (0x42-byte request + echo check), `NxpGetDevelopNum`, `EleExecute`
     (`jczMod1`/`jczMod2` select strings + `0x3a90` data blocks);
+  * `MIO_SetSysParam` (2.14.11 export): randomized (`GetTickCount() % 0xff`) device self-check
+    over the same NXP channel — branch A sends `0x680`/`0x3c90` requests and expects status codes
+    `4/6/0a/3/9`, branch B sends `jczMod1` (`0x3090`) then `0x3a90` blocks with a `GetTickCount()`
+    payload; the 0/1 result is placed into the caller buffer at a pseudo-random index
+    (`idx = tick & 0x3f`, `<2 → 0x1f`). Ported 1:1 from the newer vendor `LMCMIO.dll`;
+    not called during the normal 2.14.11 startup (observed);
   * axis motion: `MoveAxisTo`/`AxisGoOrigin` with `GetState` busy polling (`v1 & 0x40`),
     window message pump, ESC/SPACE cancel (`0x8c`), timeout (`4`);
   * LMCMIO quirks that the board expects: `SetLaserMode(3|4)` is sent as `1`,
@@ -108,9 +135,10 @@ LightBurn.exe ──────────────────────
   `00 00 00 00 04 93 38 AC`; the shim reproduces the board exchange byte-for-byte, which is why
   EzCad2 shows the normal UI instead of "Can not find dog! Soft will work at demo state".
 * **Robustness**: recursive `CRITICAL_SECTION` serializes USB request/reply pairs (like the vendor
-  `Mio_MutexDevio`); on open the IN endpoints `0x81`/`0x88` are drained with short-timeout reads
-  (the board keeps an unread reply in its FIFO across process restarts); `WriteNxp` retries reading
-  until the echo matches.
+  `Mio_MutexDevio`); on open the pipes are reset (`WinUsb_ResetPipe`) and the IN endpoints
+  `0x81`/`0x88` are drained with short-timeout reads (the board keeps an unread reply in its FIFO
+  across process restarts); `WriteNxp` retries reading until the echo matches; write failures are
+  logged with their Win32 error (`cmd write FAIL err=…`).
 * **Safety gates**: EEPROM-modifying APIs (`WriteEpprom`, `ModifyEpprom`, `EarseEpprom`,
   `EppromSetMark`, `SetLmcPartNo`) are compiled out by default (`LMC_ALLOW_EEPROM_WRITES=0`);
   logging is off unless `LMC_SHIM_LOG` is set.
@@ -146,6 +174,13 @@ If the board is not found or the key check fails, EzCad2 falls back to demo mode
 (`MIO_Open flag=1`, simulation). The same sequence, with `GET_LMC_INFO` etc., is documented in
 `docs/protocol.md`.
 
+**LMC4 + EzCad2 2.14.11** (dated 2021) differs slightly: `GetVersion` returns `0x2302`, the NXP
+develop-number reply uses header `0x0008` instead of `0x0012` (so the shim's `MIO_NxpGetDevelopNum`
+returns 0), and after that failed probe 2.14.11 closes and re-opens the board and continues with the
+normal initialization (`MIO_Verify`, `Reset`, `WriteCorTable`, laser parameters, `GetState`/`ReadPort`
+polling) — no "dog" dialog, no error codes in the log, full UI. `MIO_SetSysParam` is what 2.14.11
+needs at load time (import), it is not called during this startup.
+
 ## What stays untouched
 
 * The Windows driver binding and driver binaries (WinUSB INF `oem44.inf`, vendor INFs, CAT files,
@@ -159,9 +194,11 @@ If the board is not found or the key check fails, EzCad2 falls back to demo mode
 
 1. The board must be bound to the WinUSB driver (service `WINUSB`), i.e. LightBurn's INF.
    Driver binding can be switched with `shim\scripts\switch_drv.ps1 -which winusb|vendor`.
-2. EzCad2 version must match the shim's export table: `LMCMIO.dll 1.0.0.1` from
-   EzCad2 2.14.10 (2018-01-03). For another version run `shim\scripts\gendef.ps1` and review the
-   exports.
+2. EzCad2 version must match the board: **LMC V2 → EzCad2 2.14.10** (`LMCMIO.dll` 1.0.0.1, 73
+   exports, `GetVersion` `0x2301`), **LMC4 → EzCad2 2.14.11** (`LMCMIO.dll` 40960 B / 74 exports,
+   `GetVersion` `0x2302`). The shim DLL (74 exports) works for both. Never run 2.14.11 against an
+   LMC V2 board (the board stops accepting commands until a power cycle). For any other version run
+   `shim\scripts\gendef.ps1` and review the exports.
 3. Do not run LightBurn and EzCad2 simultaneously — one USB interface, shared pipes. Sequential use
    is fine.
 4. Power-cycled board enumerates as loader `PID_9980`; the shim uploads firmware automatically on
@@ -178,8 +215,9 @@ If the board is not found or the key check fails, EzCad2 falls back to demo mode
 The full guide — GitHub publication checklist, release-asset policy, compatibility matrix and the
 driver-binding / cold-start / recovery strategies — is in `docs/deployment.md`.
 
-What you need: Windows 10/11 x64, the EzCad2 2.14.10 folder, the LMC V2 board, and either the
-prebuilt `shim/dist/LMCMIO.dll` or MSYS2/MinGW-w64 i686 to build it.
+What you need: Windows 10/11 x64, an EzCad2 folder matching your board (LMC V2 → 2.14.10, LMC4 →
+2.14.11), the board itself, and either the prebuilt `shim/dist/LMCMIO.dll` or MSYS2/MinGW-w64 i686
+to build it.
 
 1. **Bind the board to WinUSB** (once per PC):
    * easiest: run `EzCad2Driver\dpinst-x64.exe` (LightBurn's DPInst), or simply install/run
@@ -222,7 +260,7 @@ prebuilt `shim/dist/LMCMIO.dll` or MSYS2/MinGW-w64 i686 to build it.
 
 | Path | Contents |
 |---|---|
-| `shim/src/` | `shim.h`, `shim_usb.c` (WinUSB I/O, locking, stale-packet drain, loader firmware upload), `shim_cmds.c` (wire commands), `api_cmd.c` / `api_wrap.c` / `api_misc.c` (73 exports), `LMCMIO.def`; `firmware_blob.h` is generated locally (`extract_fw.ps1`) and not tracked |
+| `shim/src/` | `shim.h`, `shim_usb.c` (WinUSB I/O, locking, ResetPipe+drain, loader firmware upload), `shim_cmds.c` (wire commands), `api_cmd.c` / `api_wrap.c` / `api_misc.c` (74 exports incl. `MIO_SetSysParam`), `LMCMIO.def`; `firmware_blob.h` is generated locally (`extract_fw.ps1`) and not tracked |
 | `shim/tools/` | `miotest.c` (direct-link smoke test), `miotest_dll.c` (LoadLibrary + decorated names + EAX ABI check), `probe.c` (WinUSB enumeration diagnostics) |
 | `shim/scripts/` | `build.ps1` (MinGW-w64 i686), `gendef.ps1` (regenerate export table), `extract_fw.ps1` (regenerate `firmware_blob.h` from vendor driver), `switch_drv.ps1` (DevCon binding switch) |
 | `shim/build/`, `shim/dist/` | Local build outputs (DLL/exes, SHA256); ignored by git, attach a built DLL only as a separate release asset if desired |

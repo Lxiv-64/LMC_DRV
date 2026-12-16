@@ -8,7 +8,7 @@ Two EzCad2 generations exist and they are paired with different boards
 | EzCad2 build | `Lmc1.dll` imports from `LMCMIO.dll` | `LMCMIO.dll` | Board |
 |---|---|---|---|
 | 2.14.10 (2018-01-03) | 59 functions | 36 864 B, 73 exports, `MIO_NxpGetDevelopNum` reply header `0x0012` | LMC V2 |
-| 2.14.11 "Offline" (2021-02-24) | 57 functions, **includes `MIO_SetSysParam`** | 40 960 B, 74 exports, same protocol + `MIO_SetSysParam`; on LMC4 the DEVNUM reply header is `0x0008` and 2.14.11 continues without a "dog" dialog | LMC4 |
+| 2.14.11 (2021-02-24) | 57 functions, **includes `MIO_SetSysParam`** | 40 960 B, 74 exports, same protocol + `MIO_SetSysParam`; on LMC4 the DEVNUM reply header is `0x0008` and 2.14.11 continues without a "dog" dialog | LMC4 |
 
 `Lmc1.dll` imports the MIO functions **by name** from `LMCMIO.dll` at load time, so a missing
 export aborts process start-up with a system dialog owned by `csrss` ("entry point not found") that

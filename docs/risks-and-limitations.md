@@ -11,7 +11,7 @@ GUID):
     on it.
   * **Main working fiber laser** — the machine used for real marking (35 kHz, 50–1500 mm/s,
     different power/speed combinations).
-* **LMC4 board** (`GetVersion` `0x2302`, serial `20120331001`, EzCad2 2.14.11 Offline 2021-02-24):
+* **LMC4 board** (`GetVersion` `0x2302`, serial `20120331001`, EzCad2 2.14.11 2021-02-24):
   startup sequence verified — normal UI, no "dog" dialog, no non-zero result codes; the board
   answers `GetVersion` `0x2302`, NXP devnum header `0x0008` (shim's `NxpGetDevelopNum` returns 0),
   then 2.14.11 closes/re-opens and continues (`MIO_Verify`, `Reset`, `WriteCorTable`, ...).
@@ -133,7 +133,7 @@ Notes for MOPA/UV users:
 7. **Version coupling / board pairing**: two vendor generations are known —
    * EzCad2 **2.14.10** (2018-01-03), `LMCMIO.dll` 36 864 B, 73 exports, `Lmc1.dll` imports 59 →
      **LMC V2** (`GetVersion` `0x2301`);
-   * EzCad2 **2.14.11 "Offline"** (2021-02-24, `EzCad2.exe` 2 859 008, `Lmc1.dll` 655 360),
+   * EzCad2 **2.14.11** (2021-02-24, `EzCad2.exe` 2 859 008, `Lmc1.dll` 655 360),
      `LMCMIO.dll` 40 960 B, 74 exports (+`MIO_SetSysParam`), `Lmc1.dll` imports 57 → **LMC4**
      (`GetVersion` `0x2302`).
    The shim exports 74 names, so one DLL loads under both `Lmc1.dll` builds. **Do not run EzCad2

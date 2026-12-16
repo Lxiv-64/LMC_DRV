@@ -78,3 +78,17 @@ Review the diff carefully: new/removed names need matching C stubs in `api_*.c`.
   `shim/src/firmware_blob.h` (generated from vendor firmware).
 * Quick check before publishing: `git status --short --ignored` must show only the tracked file set
   above; `firmware_blob.h`, `LMCMIO.dll` and all vendor folders must be listed as ignored.
+
+## Releases, tags and versioning
+
+* Version numbers follow `0.x.y`: new feature/compatibility work bumps `x`, documentation or
+  packaging corrections bump `y`.
+* **Never delete a published release or tag.** Each version gets its own tag (`vX.Y.Z`) and its own
+  GitHub release; older releases stay available even if superseded. Do not force-move or re-point
+  an existing tag.
+* A documentation-only fix is released as a new patch version (e.g. v0.4.1) that states in the notes
+  that the binaries are identical to the previous release (with the same SHA256).
+* Do not reuse the folder name of a vendor distribution as a version identifier: EzCad2 versions are
+  `2.14.10`, `2.14.11`, …; directory names like `… Offline` are local labels only.
+* Release assets are built once per release (`LMCMIO.dll`, `LMCMIO-nofw.dll`, `SHA256SUMS.txt`) and
+  are never re-uploaded under an existing release.

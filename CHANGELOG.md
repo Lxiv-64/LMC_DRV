@@ -1,8 +1,19 @@
 # Changelog
 
+## 0.4.1 — docs: correct EzCad2 version naming, release policy
+
+* Removed the bogus `"Offline"` label from the EzCad2 version name in `CHANGELOG.md`,
+  `docs/architecture.md`, `docs/deployment.md`, `docs/deployment.ru.md`,
+  `docs/risks-and-limitations.md`: the version is **EzCad2 2.14.11** (2021-02-24); "Offline" was
+  only a directory name of one local copy, not a vendor edition.
+* `CONTRIBUTING.md`: new section **Releases, tags and versioning** — never delete published
+  releases/tags, doc-only fixes become a new patch release, do not use vendor folder names as
+  version identifiers, release assets are never re-uploaded under an existing release.
+* Binaries unchanged — same DLL assets and SHA256 as v0.4.0.
+
 ## 0.4.0 — LMC4 support: 74th export `MIO_SetSysParam`, pipe reset, board↔EzCad pairing
 
-* **LMC4 boards** (`GetVersion` `0x2302`) are now supported: EzCad2 2.14.11 ("Offline", 2021-02-24)
+* **LMC4 boards** (`GetVersion` `0x2302`) are now supported: EzCad2 2.14.11 (2021-02-24)
   ships a 40 960-byte, 74-export `LMCMIO.dll` whose `Lmc1.dll` **imports `MIO_SetSysParam` by
   name** — without that export Windows shows a hidden (csrss-owned) "entry point not found" dialog
   and EzCad2 never creates its window. The shim now implements `MIO_SetSysParam` 1:1 from the newer

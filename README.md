@@ -20,10 +20,13 @@ vendor one.
   `2.14.10` and `2.14.11`. Verified on an LMC4 board: EzCad2 2.14.11 + shim + WinUSB starts with
   the normal UI and LightBurn keeps working on the same driver.
 * **Board ↔ EzCad2 pairing matters** — use EzCad2 **2.14.10** with LMC V2 and EzCad2 **2.14.11**
-  with LMC4. Do **not** run EzCad2 2.14.11 against an LMC V2 board: its newer NXP probing
-  (`MIO_SetSysParam`) leaves the V2 firmware not accepting command writes (EP `0x02` timeouts,
+  with LMC4. Do **not** run EzCad2 2.14.11 against an LMC V2 board: its newer NXP start-up
+  communication leaves the V2 firmware not accepting command writes (EP `0x02` timeouts,
   `WinUsb_WritePipe err=121`) until the board is power-cycled — the same happens regardless of
   which `LMCMIO.dll` is used, this is a vendor pairing limit, not a shim bug.
+* **Fixed in v0.4.2:** occasional single parasitic stroke (straight ~60/75 mm line out and back to
+  the field edge) with EzCad2 **2.14.11** — `MIO_SetSysParam` now returns a passing self-check
+  result without NXP probes; see `docs/parasitic-stroke.md`.
 * Transport, NXP key exchange, correction-table upload, `EleExecute` configuration reads and axis
   waiting loops (`MoveAxisTo`/`AxisGoOrigin`) are ported from the vendor code.
 * **Loader firmware upload (`PID_9980` → `PID_9899`) is implemented** in the shim: a power-cycled
@@ -52,8 +55,9 @@ vendor one.
   timeouts, `err=121`); this happens with the newer vendor `LMCMIO.dll` as well, so it is a vendor
   pairing limit, not a shim regression. Keep both EzCad2 builds side by side if you have both
   board generations.
-* **One program at a time.** LightBurn and EzCad2 share one USB interface and its pipes; running
-  both together gives access errors (`err=5`) or mismatched replies.
+* **One program at a time.** LightBurn and EzCad2 share one USB interface and its pipes; the
+  WinUSB interface is exclusive — while one program holds the board, the second one cannot open it
+  (`ERROR_ACCESS_DENIED`, `err=5`).
 * **Firmware upload after a power cycle.** The default build writes vendor firmware into the
   board (control transfers, `PID_9980` → `PID_9899`). Do not cut power while the log says
   `uploading firmware`: an interrupted upload leaves the board in loader state. It is recoverable
@@ -120,12 +124,12 @@ LightBurn.exe ──────────────────────
   * EEPROM read `{07 00 01 00}` / write `{07 00 00 00 <payload10>}`; NXP read `{09 00 00 00}`,
     NXP write (0x42-byte request + echo check), `NxpGetDevelopNum`, `EleExecute`
     (`jczMod1`/`jczMod2` select strings + `0x3a90` data blocks);
-  * `MIO_SetSysParam` (2.14.11 export): randomized (`GetTickCount() % 0xff`) device self-check
-    over the same NXP channel — branch A sends `0x680`/`0x3c90` requests and expects status codes
-    `4/6/0a/3/9`, branch B sends `jczMod1` (`0x3090`) then `0x3a90` blocks with a `GetTickCount()`
-    payload; the 0/1 result is placed into the caller buffer at a pseudo-random index
-    (`idx = tick & 0x3f`, `<2 → 0x1f`). Ported 1:1 from the newer vendor `LMCMIO.dll`;
-    not called during the normal 2.14.11 startup (observed);
+  * `MIO_SetSysParam` (2.14.11 export): `Lmc1.dll` 2.14.11 calls it once per process at the first
+    marking start (`CLmcDev::Run`) and reads the 64-byte output as a pass/fail self-check result.
+    The shim fills it with a passing result (`out[0]=0`, `out[1]=idx`, `out[idx]=0`, other bytes
+    `(byte)(i+tick)`, return 1) and issues **no NXP probes** — the vendor NXP self-check expected
+    status codes that LMC4 does not return on our NXP path, and a failed result made 2.14.11
+    corrupt one list coordinate (the parasitic stroke of v0.4.0/v0.4.1, `docs/parasitic-stroke.md`);
   * axis motion: `MoveAxisTo`/`AxisGoOrigin` with `GetState` busy polling (`v1 & 0x40`),
     window message pump, ESC/SPACE cancel (`0x8c`), timeout (`4`);
   * LMCMIO quirks that the board expects: `SetLaserMode(3|4)` is sent as `1`,
@@ -178,8 +182,10 @@ If the board is not found or the key check fails, EzCad2 falls back to demo mode
 develop-number reply uses header `0x0008` instead of `0x0012` (so the shim's `MIO_NxpGetDevelopNum`
 returns 0), and after that failed probe 2.14.11 closes and re-opens the board and continues with the
 normal initialization (`MIO_Verify`, `Reset`, `WriteCorTable`, laser parameters, `GetState`/`ReadPort`
-polling) — no "dog" dialog, no error codes in the log, full UI. `MIO_SetSysParam` is what 2.14.11
-needs at load time (import), it is not called during this startup.
+polling) — no "dog" dialog, no error codes in the log, full UI. `MIO_SetSysParam` is needed at
+load time (import) and is called once per process at the first marking start; the shim answers
+with a passing result without NXP probes (EzCad2 then shows its one-time informational message box
+— press OK).
 
 ## What stays untouched
 

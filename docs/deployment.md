@@ -101,8 +101,8 @@ Two build variants can be attached (both verified to compile, 74 exports):
 
 | Asset | Built with | Size (this toolchain) | Behaviour |
 |---|---|---|---|
-| `LMCMIO.dll` | `build.ps1` (default) | 130 909 B | full cycle: transport + NXP key + **loader firmware upload** (`PID_9980` → `PID_9899`), 74 exports (works under EzCad2 2.14.10 and 2.14.11) |
-| `LMCMIO-nofw.dll` | `build.ps1 -WithoutFirmware` | 111 465 B | transport only; a cold-powered board needs one LightBurn start (or the vendor driver) after a power cycle |
+| `LMCMIO.dll` | `build.ps1` (default) | 128 101 B | full cycle: transport + NXP key + **loader firmware upload** (`PID_9980` → `PID_9899`), 74 exports (works under EzCad2 2.14.10 and 2.14.11) |
+| `LMCMIO-nofw.dll` | `build.ps1 -WithoutFirmware` | 108 145 B | transport only; a cold-powered board needs one LightBurn start (or the vendor driver) after a power cycle |
 
 Attach `SHA256SUMS.txt` next to the asset. Hashes are **per build**, not stable across rebuilds —
 they identify the uploaded file, not the sources. Do not promise "rebuild and compare hashes".

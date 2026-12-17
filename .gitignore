@@ -7,10 +7,6 @@
 # --- private working area / evidence (Ghidra dumps, sandbox, logs) ---
 /_analysis/
 
-# --- unrelated research activity: EzCad2 plug-ins (SplitMark2.plg etc.) ---
-# Isolated sandbox, not part of the transport DLL work; never commit.
-/_plugins/
-
 # --- private Russian docs (not for publication) ---
 /README.ru.md
 /docs/*.ru.md

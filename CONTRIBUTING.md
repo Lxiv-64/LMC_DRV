@@ -13,7 +13,7 @@ vendor binaries, vendor firmware data or decompiled vendor code into tracked fil
 2. **Never experiment with EEPROM/NXP write paths on a board you cannot restore.** They are
    blocked by default (`LMC_ALLOW_EEPROM_WRITES=0` in `shim/src/shim.h`). Keep them blocked unless a
    change is explicitly about them and tested against a backed-up board.
-3. Changes must keep the DLL a drop-in replacement: same 73 decorated exports, `__cdecl`,
+3. Changes must keep the DLL a drop-in replacement: same 74 decorated exports, `__cdecl`,
    `tagResult` returned via hidden pointer returned in EAX, 32-bit x86.
 4. Keep the USB request/reply pairs inside `shim_lock()`/`shim_unlock()` (recursive critical
    section). `CRITICAL_SECTION` is re-entrant, so nesting is fine.

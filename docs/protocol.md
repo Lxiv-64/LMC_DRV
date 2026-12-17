@@ -194,23 +194,23 @@ the shim waits up to 20 s (200 x 100 ms) re-enumerating interfaces and opens the
 ## `MIO_SetSysParam` (export added in the EzCad2 2.14.11-era `LMCMIO.dll`, 40 960 B)
 
 `int __cdecl MIO_SetSysParam(unsigned char board, unsigned char *in, unsigned int inlen,
-unsigned char *out, unsigned int outlen)`. Randomized device self-check over the NXP channel;
-result: `out[tick&0x3f]` = 0 on success / 1 on failure, `out[1]` = that index (if the masked tick is
-< 2 the index becomes `0x1f`), the rest is filled with `(byte)(i + tick)`. `tick = GetTickCount() %
-0xff`; `sel = tick % 19` picks the branch:
+unsigned char *out, unsigned int outlen)`.
 
-* `sel < 14`: request `0x42` bytes `{08 00 00 08 00 <cmd16> <idx16> 00 00 <len16> ... 0d 00}` where
-  `cmd16` is `0x0680` for `sel < 11` (`idx = sel`, except `sel==6 → 4`; `len16` = 2 for sel 3/9,
-  4 for 4/5/6, 8 for 1/7, else 1) and `0x3c90` for `sel 11..13` (`idx = sel-11`, `len16 = 0x10`).
-  Expected first reply byte (`ReadNxp`, 0x40 bytes): `0x3e` means error; otherwise 4 for sel 3/9,
-  6 for sel 4/5/6, 0x0a for sel 1/7, 3 for sel 0/2/8/10, 9 for sel 11..13.
-* `sel >= 14`: send `jczMod1` string block (`0x3090`, len 7, field `0x0f`) and expect reply byte
-  `0x02`; then send a `0x3a90` block (same format as `EleExecute`) with a `GetTickCount()`-filled
-  payload: `sel 14/15` → 8/16 random bytes (`buf[1] = len`, expect shifted reply byte 1 == len and
-  length ≥ 2), `sel 16` → 0x24 bytes, `sel 17` → 0x0c bytes, `sel 18` → 0x22 bytes (if `buf[0] < 2`
-  set to 8); for 16..18 expect payload length == 2.
+`Lmc1.dll` 2.14.11 imports it and calls it once per process from `CLmcDev::Run()` (first marking
+start of a session); the 64-byte output is used as a pass/fail self-check result
+(`out[out[1]] == 1` is treated as failed, and Lmc1 reacts to a failed result by corrupting one
+coordinate of a later `listMarkTo()` record — the parasitic stroke of v0.4.0/v0.4.1, see
+`docs/parasitic-stroke.md`). So this export must report a **passing** result.
 
-On an LMC V2 board (`0x2301`) these new NXP probes are not understood and stall the V2 command
-channel (EP `0x02` writes time out, `err=121`) until power cycle — use EzCad2 2.14.10 with LMC V2
-boards. Not called during a normal 2.14.11 startup (log shows zero calls).
+The vendor implementation runs a randomized (`GetTickCount() % 0xff`) NXP self-check and expects
+status bytes `0x03/0x04/0x06/0x0a/0x09/0x02` (branches `0x680`/`0x3c90` with `idx`/`len` fields;
+`jczMod1` (`0x3090`) + `0x3a90` blocks with a `GetTickCount()` payload). Board generations whose
+NXP replies use a different frame (e.g. LMC4 answers with header `0x08` on the WinUSB NXP path)
+fail that check even though the transport is fine.
+
+The shim does **not** run the NXP probes. It fills `out` in the same layout as a successful vendor
+call — `out[0] = 0`, `out[1] = idx` (`tick & 0x3f`, `< 2 → 0x1f`), `out[idx] = 0`, remaining bytes
+`(byte)(i + tick)` — and returns `1`. EzCad2 2.14.11 shows its one-time informational message box
+at the first marking start of a process (press OK). Since no NXP traffic is generated, the export
+is harmless if a newer EzCad2 build calls it while an LMC V2 board is connected.
 

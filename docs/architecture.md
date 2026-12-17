@@ -83,10 +83,13 @@ untouched. The USB driver stack is the stock signed WinUSB driver.
 * Stale-packet drain on open: short-timeout reads on EP 0x81/0x88 discard replies left over from a
   previous process/session (device keeps an unread IN packet in its endpoint FIFO); pipes are
   additionally reset with `WinUsb_ResetPipe` on open.
-* `MIO_SetSysParam` (2.14.11 export): randomized (`GetTickCount() % 0xff`) NXP self-check; result
-  byte is written into the caller buffer at index `tick & 0x3f` (`<2 → 0x1f`). Not called during
-  normal 2.14.11 start-up (observed). Note: sending its new NXP probes to an LMC V2 board stalls the
-  V2 firmware command channel until power cycle — use 2.14.10 with LMC V2 boards.
+* `MIO_SetSysParam` (2.14.11 export): called by `Lmc1.dll` 2.14.11 once per process from
+  `CLmcDev::Run()` (first marking start); its 64-byte output is read as a pass/fail self-check
+  result. The shim fills it with a passing result (`out[0]=0`, `out[1]=idx`, `out[idx]=0`,
+  other bytes `(byte)(i + tick)`, return 1) and issues **no NXP probes**: the vendor NXP
+  self-check expects status bytes that other board generations (LMC4 answers with header `0x08`)
+  do not return, and a failed result made 2.14.11 corrupt one coordinate in a later
+  `listMarkTo()` call — the parasitic stroke of v0.4.0/v0.4.1, see `docs/parasitic-stroke.md`.
 
 ## Multiple boards / hotplug
 

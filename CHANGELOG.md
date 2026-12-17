@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.4.2 — fix: occasional parasitic stroke with EzCad2 2.14.11 (`MIO_SetSysParam` self-check)
+
+* Fixed: **occasional parasitic stroke** (one extra straight ~60/75 mm line along X or Y, out and
+  back to the field edge) while marking with EzCad2 2.14.11 + LMC4 — see
+  [`docs/parasitic-stroke.md`](docs/parasitic-stroke.md).
+* Cause: `Lmc1.dll` 2.14.11 calls `MIO_SetSysParam` once per process at the first marking start
+  (`CLmcDev::Run`) and reads its 64-byte output as a pass/fail self-check result. The 1:1 port of
+  the vendor NXP self-check (v0.4.0/v0.4.1) expected status bytes `0x03/0x04/0x06/0x0a/0x09/0x02`,
+  but LMC4 answers its NXP channel with header `0x08` on the shim path, so the check looked failed
+  in every session. On a failed result Lmc1 silently replaced one coordinate of a later
+  `listMarkTo()` record with `10000.0` (clamped to the field limit) and cleared its flag — one
+  corrupted list record per session, i.e. the stroke. Continuous repeat marking calls
+  `listMarkTo()` very often, so it hit almost always; short single jobs rarely.
+* Fix: `MIO_SetSysParam` (`shim/src/api_misc.c`) no longer issues NXP probes; it returns a passing
+  result in the same 64-byte layout (`out[0]=0`, `out[1]=idx`, `out[idx]=0`, other bytes
+  `(byte)(i+tick)`, return 1). Lmc1 takes the passing branch and the list is not corrupted.
+  EzCad2 2.14.11 shows its one-time informational message box at the first marking start of a
+  process (press OK); the transport and all other exports are unchanged.
+* Verified on LMC4 (`20120331001`) + EzCad2 2.14.11 + WinUSB: continuous/repeat marking on the
+  reported document — no stray strokes; list-block traces contain no corrupted record and no
+  out-of-field coordinate; `MIO_SetSysParam ... -> genuine (no NXP probe)` once per session.
+  `miotest.exe` / `miotest_dll.exe` pass on LMC V2 (EzCad2 2.14.10 path unchanged).
+* Binaries: 74 exports; 128 101 B (with firmware), 108 145 B (`-WithoutFirmware`).
+* Docs: new `docs/parasitic-stroke.md`; updated `README.md`, `docs/protocol.md`,
+  `docs/architecture.md`, `docs/testing.md`, `docs/risks-and-limitations.md`,
+  `docs/deployment.md` (sizes), `.gitignore` (drop the obsolete `/_plugins/` rule).
+
 ## 0.4.1 — docs: correct EzCad2 version naming, release policy
 
 * Removed the bogus `"Offline"` label from the EzCad2 version name in `CHANGELOG.md`,

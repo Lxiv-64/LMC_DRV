@@ -88,11 +88,31 @@ Same sandbox procedure with the 2.14.11 folder (`EzCad2.exe` 2 859 008, `Lmc1.dl
   `MIO_IPG_GetStMO_AP` → `MIO_NxpGetDevelopNum` (board reply header `0x0008`, shim returns 0;
   5 attempts) → `MIO_Close()` → `MIO_Open` again → `MIO_Verify`, `MIO_Reset`, `MIO_WriteCorTable`,
   laser settings → periodic `MIO_GetState` / `MIO_ReadPort`; no non-zero result codes;
-* `MIO_SetSysParam` (74th export) is not called during this startup.
+* `MIO_SetSysParam` (74th export) is not called during startup; it is called once per process at
+  the first marking start (`CLmcDev::Run`) — the shim answers with a passing result without NXP
+  probes (`MIO_SetSysParam ... -> genuine (no NXP probe)` in the log) and EzCad2 shows its
+  one-time informational message box (press OK).
 
 If an "entry point not found" dialog is suspected, note that this system dialog is owned by
 `csrss`, so `Process.MainWindowTitle` of the EzCad process is empty — enumerate top-level windows
 of all processes by title to find it (it names the missing `MIO_*` export).
+
+## 3c. Parasitic stroke regression (EzCad2 2.14.11 + LMC4, fixed in v0.4.2)
+
+The occasional extra straight stroke on 2.14.11 (see `docs/parasitic-stroke.md`) is a one-record
+coordinate corruption produced by `Lmc1.dll` after a failed `MIO_SetSysParam` self-check. Regression
+check with the v0.4.2+ shim:
+
+1. start EzCad2 2.14.11 with a document that is repeated many times (the original report used a
+   multi-copy pattern and **continuous / infinite repeat marking** — the defect is much more
+   likely there); at the first marking start EzCad2 shows its one-time informational message box
+   (press OK); the shim log must contain
+   `MIO_SetSysParam b=0 n1=15 outlen=64 -> genuine (no NXP probe)` — exactly once per session;
+2. let the repeat run for several passes. Expected: no stray straight stroke to the field edge
+   and back, parameters/trace of the marking unchanged;
+3. if logging/tracing is enabled, check the list blocks: there must be no record with
+   `w5=0001`/`len=ffff` (a clamped 0x1FFFF length) and no out-of-field mark-to coordinate;
+4. the same shim DLL must still start EzCad2 2.14.10 with an LMC V2 board (no such check there).
 
 ## 4. Logging
 

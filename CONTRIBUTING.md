@@ -8,8 +8,8 @@ vendor binaries, vendor firmware data or decompiled vendor code into tracked fil
 
 ## Ground rules
 
-1. **Do not modify the vendor binaries** in `X64AMD_LmcV2u/`, `EzCad2Driver/`,
-   `JCZDriverAllInOne/`, `Ezcad2.14.10(20180103)/`. Work on copies (`_analysis/...` sandbox).
+1. **Do not modify the vendor binaries** kept under `_analysis/vendor/` (`X64AMD_LmcV2u/`,
+   `EzCad2Driver/`, `JCZDriverAllInOne/`, EzCad2 copies). Work on copies (`_analysis/...` sandbox).
 2. **Never experiment with EEPROM/NXP write paths on a board you cannot restore.** They are
    blocked by default (`LMC_ALLOW_EEPROM_WRITES=0` in `shim/src/shim.h`). Keep them blocked unless a
    change is explicitly about them and tested against a backed-up board.

@@ -3,8 +3,8 @@
 param(
     [ValidateSet('winusb','vendor')] [string]$which = 'winusb',
     [string]$DevCon = 'C:\Users\LXIV_home\AppData\Roaming\DevCon\devcon.exe',
-    [string]$WinUsbInf = 'C:\DPS\LMC_DRV\EzCad2Driver\ezcad2.inf',
-    [string]$VendorInf = 'C:\DPS\LMC_DRV\X64AMD_LmcV2u\Lmcv2u.inf',
+    [string]$WinUsbInf = 'C:\DPS\LMC_JCZ\LMC_DRV\_analysis\vendor\EzCad2Driver\ezcad2.inf',
+    [string]$VendorInf = 'C:\DPS\LMC_JCZ\LMC_DRV\_analysis\vendor\X64AMD_LmcV2u\Lmcv2u.inf',
     [string]$Hwid = 'USB\VID_9588&PID_9899'
 )
 $ErrorActionPreference = 'Stop'

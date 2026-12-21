@@ -271,8 +271,8 @@ to build it.
 | `shim/scripts/` | `build.ps1` (MinGW-w64 i686), `gendef.ps1` (regenerate export table), `extract_fw.ps1` (regenerate `firmware_blob.h` from vendor driver), `switch_drv.ps1` (DevCon binding switch) |
 | `shim/build/`, `shim/dist/` | Local build outputs (DLL/exes, SHA256); ignored by git, attach a built DLL only as a separate release asset if desired |
 | `docs/` | `architecture.md`, `protocol.md`, `ioctl-map.md`, `risks-and-limitations.md`, `testing.md`, `reverse-engineering.md` |
-| `_analysis/` | Working evidence: Ghidra decompilations (`Lmcv2u.decomp.txt`, `LMCMIO.decomp.txt`), strings, scripts, `NOTES.md`, EzCad2 sandbox |
-| `Ezcad2.14.10(20180103)/`, `X64AMD_LmcV2u/`, `EzCad2Driver/`, `JCZDriverAllInOne/` | Vendor binaries used for analysis — proprietary, exclude from publication |
+| `_analysis/` | Working evidence: Ghidra decompilations (`Lmcv2u.decomp.txt`, `LMCMIO.decomp.txt`), strings, scripts, `NOTES.md`, EzCad2 sandbox; vendor driver packages and the EzCad2 copy used for analysis live under `_analysis/vendor/` |
+| `_analysis/vendor/` | Vendor binaries kept locally for analysis (`EzCad2Driver/`, `X64AMD_LmcV2u/`, x86 `JCZDriverAllInOne/Lmcv2u.sys`) — proprietary, exclude from publication |
 
 ## Build
 
@@ -312,9 +312,9 @@ Expected outputs and live verification notes: `docs/testing.md`.
 
 ## License
 
-GPL-3.0-or-later — see `LICENSE` and the scope note in `NOTICE`. Vendor binaries in this working
-directory (`X64AMD_LmcV2u`, `JCZDriverAllInOne`, `EzCad2Driver`, EzCad2 files) are proprietary and
-not covered; do not redistribute them. `shim/src/firmware_blob.h` contains firmware chunks
+GPL-3.0-or-later — see `LICENSE` and the scope note in `NOTICE`. Vendor binaries kept in this
+working directory (`_analysis/vendor/`: `X64AMD_LmcV2u`, `JCZDriverAllInOne`, `EzCad2Driver`, EzCad2
+files) are proprietary and not covered; do not redistribute them. `shim/src/firmware_blob.h` contains firmware chunks
 extracted from the vendor `Lmcv2u.sys` — treat it like the vendor binary (regenerate locally with
 `shim/scripts/extract_fw.ps1`, or build with `-WithoutFirmware`).
 

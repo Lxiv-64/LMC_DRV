@@ -29,6 +29,9 @@ function Find-Table([byte[]]$b) {
 
 if (-not $Sys) {
     $cands = @(
+        (Join-Path $root '_analysis\vendor\JCZDriverAllInOne\Lmcv2u.sys'),
+        (Join-Path $root '_analysis\vendor\EzCad2Driver\Lmcv2u.sys'),
+        (Join-Path $root '_analysis\vendor\X64AMD_LmcV2u\Lmcv2u.sys'),
         (Join-Path $root 'JCZDriverAllInOne\Lmcv2u.sys'),
         (Join-Path $root 'EzCad2Driver\Lmcv2u.sys'),
         (Join-Path $root 'X64AMD_LmcV2u\Lmcv2u.sys')

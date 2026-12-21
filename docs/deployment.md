@@ -21,8 +21,7 @@ Everything below is based on live tests on an LMC V2 board (`USB\VID_9588&PID_98
 | `docs/*.md`, `README.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `LICENSE` | yes | |
 | `shim/src/firmware_blob.h` | **no** | generated from the vendor `Lmcv2u.sys`; contains vendor firmware chunks |
 | `shim/build/`, `shim/dist/` (DLL, exes, `SHA256SUMS.txt`) | **no** | build artefacts; a DLL may be attached to a GitHub *release* instead (section 3) |
-| `Ezcad2.14.10(...)/`, `EzCad2Driver/`, `JCZDriverAllInOne/`, `X64AMD_LmcV2u/` | **no** | vendor software/drivers, proprietary |
-| `_analysis/` | **no** | Ghidra dumps, sandbox, logs, working notes |
+| `_analysis/` | **no** | Ghidra dumps, sandbox, logs, working notes; vendor drivers and the EzCad2 copy are kept under `_analysis/vendor/` (proprietary) |
 | `README.ru.md`, `docs/*.ru.md` | **no** | private Russian mirrors, excluded by `.gitignore` |
 
 `.gitignore` encodes exactly this. Verify before the first push (section 2, step 1).
@@ -31,7 +30,7 @@ Everything below is based on live tests on an LMC V2 board (`USB\VID_9588&PID_98
 
 ## 2. GitHub publication checklist (maintainer)
 
-From the repository root (`c:\DPS\LMC_DRV`):
+From the repository root (`C:\DPS\LMC_JCZ\LMC_DRV`):
 
 ```powershell
 git init -b main
